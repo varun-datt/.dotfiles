@@ -115,6 +115,27 @@ class DebtTest(unittest.TestCase):
         self.cli('close', self.repo, 'TD-1', '--reason', 'x', ok=False)
         self.assertFalse(os.path.exists(self.reg))
 
+    def test_a_register_that_deletes_closed_rows_drops_them_and_never_reuses_their_ids(self):
+        self.add()
+        self.add(scenario='second one')
+        self.add(scenario='third one')
+        self.cli('close', self.repo, 'TD-1', '--reason', 'fixed before the opt-in')
+        with open(self.reg, 'a', encoding='utf-8') as f:
+            f.write('\n' + debt.DELETE_CLOSED + '\n')
+        out = self.cli('close', self.repo, 'TD-3', '--reason', 'fixed in item x').stdout
+        self.assertIn('closed and deleted TD-3: fixed in item x', out)
+        text = self.text()
+        self.assertNotIn('| TD-1 ', text)
+        self.assertNotIn('| TD-3 ', text)
+        self.assertIn(debt.DELETE_CLOSED, text)
+        self.assertEqual([r.split('|')[1].strip() for r in self.rows('--all')], ['TD-2'])
+        self.assertIn('added TD-4', self.add(scenario='fourth').stdout)
+
+    def test_a_register_without_the_opt_in_keeps_closed_rows(self):
+        self.add()
+        self.assertEqual(self.cli('close', self.repo, 'TD-1', '--reason', 'x').stdout.strip(), 'closed TD-1')
+        self.assertIn(f'| closed {TODAY}: x |', self.text())
+
     def ids(self, *flags):
         return [r.split('|')[1].strip() for r in self.rows(*flags)]
 

@@ -8,7 +8,7 @@ Usage:
                     [--tests "<file> > <title>" ...]
     python3 debt.py tests <repo> TD-<n> --tests "<file> > <title>" ...   set the tests a row names, replacing any it named
     python3 debt.py flag <repo> TD-<n> [--off]                  mark an open row for follow-up, or take the mark off
-    python3 debt.py close <repo> TD-<n> --reason "one line"     mark a row closed; it is never deleted
+    python3 debt.py close <repo> TD-<n> --reason "one line"     mark a row closed; it is kept, unless the register deletes closed rows
     python3 debt.py for-files <repo> PATH ...                   open rows on these files or under these folders,
                                                                 as lines a brief pastes under a heading
     python3 debt.py stale <repo> --runs FILE [--threshold 3]    open rows with THRESHOLD or more runs since their date
@@ -25,6 +25,8 @@ stale print. Rows without it, and registers written before it, read as they are.
 A row's Status is open, follow-up (open, and deferred from a run with the owner away: the owner looks at it after the run) or "closed <date>: <reason>". A Blocker goes in only as follow-up and keeps the mark until closed.
 The register is a markdown table; text outside the table is kept as written. Ids are TD-<n>, one above the
 highest ever used (a `<!-- debt.py next id: n -->` line after the table remembers it if a row is deleted by hand).
+A register holding the line `<!-- debt.py closed rows: deleted -->` outside the table keeps no closed rows: close
+deletes the row and prints its reason for the commit message, and any write drops closed rows left in it.
 A run, for `stale`, is a line of FILE that starts with its date (YYYY-MM-DD); a row's runs are those dated
 after the row. Every write replaces the file whole under a lock on docs/.
 """
@@ -39,6 +41,7 @@ FOLLOW_UP = 'follow-up'
 COLUMNS = ('Id', 'Date', 'Area', 'Grade', 'File', 'Scenario', 'Source', 'Minutes', 'Status')
 HEADER = re.compile(r'^\|\s*Id\s*\|\s*Date\s*\|')
 NEXT = re.compile(r'^<!-- debt\.py next id: (\d+) -->$')
+DELETE_CLOSED = '<!-- debt.py closed rows: deleted -->'
 ROW_ID = re.compile(r'^TD-(\d+)$')
 DATE = re.compile(r'^(\d{4}-\d{2}-\d{2})\b')
 CELL_SPLIT = re.compile(r'(?<!\\)\|')
@@ -162,6 +165,7 @@ class Register:
         for r in self.rows:
             self.next_id = max(self.next_id, int(ROW_ID.match(r['Id']).group(1)) + 1)
         self.next_id = max(self.next_id, 1)
+        self.delete_closed = any(line.strip() == DELETE_CLOSED for line in self.lines)
 
     @staticmethod
     def parse(line, lineno):
@@ -175,7 +179,8 @@ class Register:
         return '| ' + ' | '.join(row[c] for c in COLUMNS) + ' |'
 
     def text(self):
-        table = ['| ' + ' | '.join(COLUMNS) + ' |', '|' + ' --- |' * len(COLUMNS)] + [self.render(r) for r in self.rows]
+        rows = [r for r in self.rows if is_open(r)] if self.delete_closed else self.rows
+        table = ['| ' + ' | '.join(COLUMNS) + ' |', '|' + ' --- |' * len(COLUMNS)] + [self.render(r) for r in rows]
         marker = f'<!-- debt.py next id: {self.next_id} -->'
         lines = self.lines
         if self.start is None:
@@ -289,6 +294,8 @@ def cmd_close(a):
         if not is_open(row):
             raise Refused(f'{a.id} is already {row["Status"]}')
         row['Status'] = f'closed {today()}: {reason}'
+        if reg.delete_closed:
+            return f'closed and deleted {a.id}: {reason}'
         return f'closed {a.id}'
     return change(repo, close)
 
