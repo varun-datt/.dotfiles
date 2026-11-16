@@ -97,6 +97,9 @@ note `00-inbox/research-agent-work-planning/findings-estimation.md`.
 
 - Update the session memory's plan at each change of state (a commit, a check started or
   finished, a merge), so a compaction or the owner's question finds it current.
+- A question from the owner during the run is answered first, in the next text the owner sees,
+  before any further step of the item or the plan; the item resumes after the answer. The guard
+  keeps the turn going between items; it never lets an owner's question wait for an item's end.
 - Stamp every item: `estimates.py start --id <id> --kind <kind> --estimate <min> --method <method>
   --run <run>` before it (an enabler adds `--serves <feature id>`), `estimates.py end --id <id>`
   after its commit. Start the clock before the item's first step, its reading included, not when
