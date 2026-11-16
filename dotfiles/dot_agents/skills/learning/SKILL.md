@@ -33,7 +33,7 @@ Every created Markdown note must use the repository's required frontmatter. Use 
    - **advanced** — unassisted attempt, challenge, and transfer.
 4. Prefer retrieval first, but do not demand recall of knowledge the learner has never acquired. If the learner is blank, activate adjacent knowledge, invite a prediction, or show one concise worked example before asking them to explain or complete part of it.
 5. Identify one tightly scoped gap in the learner's current ability.
-6. Ground instruction in trusted sources. Use Tavily search/extraction/research skills instead of unsupported parametric claims. Keep citations in `sources.md` and near claims that need them.
+6. Ground instruction in trusted sources. Use the tavily-search, tavily-extract or web-research skills instead of unsupported parametric claims. Keep citations in `sources.md` and near claims that need them.
 7. Give the minimum useful support: diagnostic question → conceptual cue → analogy → principle → procedural cue → parallel worked example. Ask what each hint changed before escalating.
 8. Give specific feedback on the task, process, or self-checking strategy. Avoid generic praise and do not perform the learner's remaining thinking when a smaller cue is enough.
 9. Check near transfer; use far transfer only when the concept is meaningfully portable. After scaffolded practice, include a genuinely unassisted checkpoint before claiming independence.

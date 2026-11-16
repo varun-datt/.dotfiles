@@ -155,4 +155,4 @@ skills:
 
     # --- Web search & research ---
     - repo: tavily-ai/skills
-      skills: [tavily-search, tavily-research, tavily-extract, tavily-crawl, tavily-map]
+      skills: [tavily-search, tavily-extract, tavily-crawl, tavily-map]

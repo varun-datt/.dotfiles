@@ -1,22 +1,44 @@
 ---
 name: web-research
-description: Searches multiple web sources, synthesizes findings, and produces cited research reports using delegated subagents. Use when the user asks to research a topic online, search the web, look something up, find current information, compare options, or produce a research report.
+description: Answers a research question from primary web sources, as a cited answer in the chat or as one cited, dated note where the repository keeps research. Use when the user asks to research a topic online, search the web, look something up, find current information, compare options, or produce a research report; when research is handed to a worker or subagent (one worker per question); or when a decision waits on an outside fact and the answer should be a file.
 ---
 
 # Web Research
 
-Plan the question, gather the sources yourself with `tvly`, have parallel subagents read them, then synthesize one cited answer.
+The one entry for web research, with two outputs:
+
+- **Chat answer** (the default): the answer goes in the chat reply.
+- **Note**: one cited, dated note where the repository keeps research. Use it when the caller asks
+  for a file, when a decision waits on the answer, or when you are a worker or subagent given one
+  question.
+
+If you are already a subagent or worker, do the research yourself: never start another agent, and
+skip step 3.
 
 ## 1. Plan
 
-1. Create `research_<topic>/raw/` in the current working directory, unless the user or the active instructions name another location.
-2. Break the question into distinct, non-overlapping subtopics:
+1. Write down the question, the answer that would settle it, and the stopping point.
+2. Search the owner's knowledge first: `python3 ~/.agents/skills/kb/scripts/kb.py search "<question>"`.
+3. Break the question into distinct, non-overlapping subtopics, with 3 to 5 searches each unless
+   the caller set another budget:
    - Simple fact-finding: 1–2
    - Comparison: one per option, max 3
    - Complex investigation: 3–5
-3. Write `research_<topic>/research_plan.md` with the question, the subtopics, what each should return, and how the results will be combined.
+4. Keep raw output in `research_<topic>/raw/` in a temporary folder outside the repository, unless
+   the user or the active instructions name another location. With more than one subtopic, write
+   `research_<topic>/research_plan.md` with the question, the subtopics, what each should return,
+   and how the results will be combined.
 
 ## 2. Gather
+
+- Before a caller starts several researchers at once, it runs
+  `sh ~/.agents/skills/web-research/scripts/tvly-quota.sh` and tells the owner if fewer than about
+  30 Tavily credits remain per researcher, because one shared quota ends every researcher's search
+  together. Each brief names the fallback for when `tvly` refuses: `curl` or the fetch tool for
+  pages, OpenAlex's API for papers, `gh api` for repositories.
+- Primary sources first: official docs, source code, specs, changelogs, first-party APIs and the
+  paper itself. Follow each claim back to the source that owns it; a secondary write-up is only a
+  lead to one.
 
 Run every search and extract yourself, one command at a time, and save each result under `research_<topic>/raw/`, named by subtopic:
 
@@ -27,7 +49,7 @@ tvly extract "<url>" --json -o research_<topic>/raw/<subtopic>-page-<n>.json
 
 Subagents don't run these: in VS Code they share your shell, so two running commands at once can get each other's output.
 
-## 3. Delegate
+## 3. Delegate (main chat only)
 
 Spawn one subagent per subtopic with the agent's subagent or task tool, up to 3 in parallel, to read the saved files. Subagents don't see this conversation, so each prompt must stand alone:
 
@@ -41,17 +63,38 @@ could not answer, then return a short summary.
 - Give every path as an absolute path.
 - If no subagent tool is available, read the files and write the findings yourself.
 
-## 4. Synthesize
+## 4. Second round
 
-1. List `research_<topic>/` and read every `findings_*.md` file.
-2. Answer the original question directly, integrate the subtopics, cite a URL for each claim, and name gaps or conflicting sources.
-3. Check any subagent claim you rely on before presenting it.
-4. Write `research_<topic>/research_report.md` only when the user asks for a report file.
+List what is still unanswered, and each claim that rests only on a secondary source. Whoever ran
+step 2 (the main chat, never a subagent) runs one more round of searches and extracts aimed at
+those gaps, within the budget, then stops.
+
+## 5. Write
+
+Both outputs:
+
+1. Read every `findings_*.md` file, if step 3 ran.
+2. Lead with the answer to the original question, integrating the subtopics.
+3. Put a source on every claim (a URL, or a file and line), and mark each claim as evidence (read
+   in that source) or inference. Name conflicting sources.
+4. List what was not found: what stayed unresolved, and every source that could not be read or was
+   read without `tvly`, with why.
+5. Check the citations: for each claim, open its saved extract or the subagent's quote and confirm
+   the source says it; drop or re-mark any claim it does not support.
+
+Chat answer: the reply holds it; write `research_<topic>/research_report.md` only when the user
+asks for a report file.
+
+Note: one Markdown file named `YYYY-MM-DD-<topic>.md`, where the repository keeps research (the
+home its `AGENTS.md` names, else its existing research folder, else `research/`); say which.
+Return the note's path and a summary of three lines at most. The caller checks the note against
+its question and the owner rules on it; there are no critique or fix rounds.
 
 ## Practices
 
 - Plan before delegating.
 - Keep subtopics distinct so findings don't overlap.
 - Stop at the budget; 3–5 searches per subtopic is usually enough.
+- If `gh` cannot read a public repository, read its pages with `tvly extract`.
 - A `tvly research` report is a list of leads, not evidence: quote only pages read through `tvly extract` or a search hit's passage, and say where the report was wrong. Of three reports on 2026-10-25, one found nothing on its question, one cited blogs over the primary sources, and one called METR an undefined metric.
 - An extract that returns only page chrome (navigation, sign-in or cookie text) is a failed read: say so and read the page another way. An arXiv `/abs/` page extracts this way; the search hit for its `/html/` version carried the abstract.
