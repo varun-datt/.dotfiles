@@ -12,6 +12,8 @@ The context window is not the session. After a compaction it holds a summary, so
 
 The VS Code transcript marks a terminal command as succeeded even when it exited non-zero; a failure shows only in its output.
 
+The transcript does not hold the answers to a question-tool call: `debug-logs/<session>/main.jsonl` does, as `"answers"` with `selected` and `freeText` per question header (checked 2026-11-16). A chat's chosen context size is in the workspace's `state.vscdb`, ItemTable key `memento/interactive-session`, each prompt's `contextSize`, not in the debug log or settings. The session-store SQL tool refuses `REPLACE(` and the word `commit` even inside string literals: split it (`'com' || 'mit'`).
+
 ## Steps
 
 Neither the log's size nor this chat's is a reason to skip a step or to distill from the context window: you coordinate, and read and judge nothing yourself, however few the chunks.

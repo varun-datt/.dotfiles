@@ -22,6 +22,10 @@ Read the topic that matches the task; each file stands alone.
   Never undo it with a pattern delete: a `sed '/text/d'` once removed 12 identical lines, and a
   checkout run after a commit whose hook had failed reverted the uncommitted fix. Breaking it at
   runtime instead changes no file: [mutation checks](references/mutation-checks.md).
+- **A check counts only once it has failed on its target.** Give a new guard the condition it
+  guards against and see it fail; treat a uniform pass as as suspect as a uniform empty result;
+  assert the expected total, not only each row's shape; and show a suspected checker bug before
+  dismissing its failure.
   Record the proof for each new test where the item is reported (the commit message or the
   run's report): the break used and the assertion that failed.
 - **Read before you touch.** The failure's trace and the app's logged state come before any change

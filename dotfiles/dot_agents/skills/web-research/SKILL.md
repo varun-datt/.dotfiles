@@ -35,7 +35,9 @@ skip step 3.
   `sh ~/.agents/skills/web-research/scripts/tvly-quota.sh` and tells the owner if fewer than about
   30 Tavily credits remain per researcher, because one shared quota ends every researcher's search
   together. Each brief names the fallback for when `tvly` refuses: `curl` or the fetch tool for
-  pages, OpenAlex's API for papers, `gh api` for repositories.
+  pages, OpenAlex's API for papers, `gh api` for repositories. The script has read zero both
+  before searches were refused and after they worked: a refused call, not the script, shows the
+  quota is gone.
 - Primary sources first: official docs, source code, specs, changelogs, first-party APIs and the
   paper itself. Follow each claim back to the source that owns it; a secondary write-up is only a
   lead to one.
@@ -80,7 +82,10 @@ Both outputs:
 4. List what was not found: what stayed unresolved, and every source that could not be read or was
    read without `tvly`, with why.
 5. Check the citations: for each claim, open its saved extract or the subagent's quote and confirm
-   the source says it; drop or re-mark any claim it does not support.
+   the source says it; drop or re-mark any claim it does not support. A quote supports only its
+   own clause: quote the original, not a summary that widened it; read the clause and default
+   that govern each sentence before joining two; and check the conclusion on its own, since every
+   quote can be right while the conclusion misdescribes the behaviour.
 
 Chat answer: the reply holds it; write `research_<topic>/research_report.md` only when the user
 asks for a report file.
@@ -95,6 +100,9 @@ its question and the owner rules on it; there are no critique or fix rounds.
 - Plan before delegating.
 - Keep subtopics distinct so findings don't overlap.
 - Stop at the budget; 3–5 searches per subtopic is usually enough.
+- Rule out an option only against its strongest version. Shipping products give a prior, not a
+  requirement; no complaints measures silence, not absence; and the call most likely to be
+  motivated goes to a reviewer who does not see its defence.
 - If `gh` cannot read a public repository, read its pages with `tvly extract`.
 - A `tvly research` report is a list of leads, not evidence: quote only pages read through `tvly extract` or a search hit's passage, and say where the report was wrong. Of three reports on 2026-10-25, one found nothing on its question, one cited blogs over the primary sources, and one called METR an undefined metric.
 - An extract that returns only page chrome (navigation, sign-in or cookie text) is a failed read: say so and read the page another way. An arXiv `/abs/` page extracts this way; the search hit for its `/html/` version carried the abstract.

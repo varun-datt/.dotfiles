@@ -38,6 +38,16 @@ Look at the rendered result before calling it done. Commands are for macOS.
   inlined copy its own ids.
 - A delayed CSS animation shows the element's unanimated style until it starts, so a loop can open
   on its end state. Set `animation-fill-mode: both`.
+- VS Code's integrated browser pauses scroll and animation callbacks on a hidden page, and refuses
+  `file://` URLs outside trusted folders: serve the folder over loopback instead.
+- A render helper injected Google Fonts into a self-contained page: check the network requests of
+  the rendered page, not only the source.
+- A regenerated `file://` page can load from cache: add a query string that changes each time.
+- Layout measured when a page mounts does not rerun when the viewport changes: reload after
+  resizing.
+- A screenshot tool can capture only a corner of the page: check the image's size against the
+  viewport.
+- A scroll test needs a page with room to scroll and a positive control that shows it moved.
 
 ## A .pptx on this Mac
 
