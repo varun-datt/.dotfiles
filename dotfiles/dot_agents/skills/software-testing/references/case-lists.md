@@ -18,7 +18,7 @@ Before writing code, list the cases a change must survive, then give each a test
 - **Edge values:** empty, one, many, very large (the owner's real data sizes); the first and last line, line 0; today, midnight, a span across midnight; an unknown enum value; non-UTF-8 text; text that contains markup, quotes or fences.
 - **Records written by an older version:** a stored row, log line or file without the new field.
 - **Existing tests and specs that touch what changed:** find them through the impact map and run them; a spec still expecting the old menu fails at the merge gate otherwise.
-- **Stored or derived?** Store the least state and derive the rest; two stored values that can disagree will ([react.dev, "Choosing the state structure"](https://react.dev/learn/choosing-the-state-structure)). Identity comes from the thing itself, never from its position in a list.
+- **Stored or derived?** Store the least state and derive the rest; two stored values that can disagree will ([react.dev, "Choosing the state structure"](https://react.dev/learn/choosing-the-state-structure)). Identity comes from the thing itself, never from its position in a list. Derive only from a source that lives as long as the thing: a list derived from open sessions empties when the last session closes, so test the case where the source's last member goes.
 
 ## host-state: turns, runs, sessions, queues
 
