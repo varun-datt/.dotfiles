@@ -31,8 +31,16 @@ Look at the rendered result before calling it done. Commands are for macOS.
 - Chrome can break a long command at a hyphen, between `--` and the flag name. Set
   `white-space: nowrap` on commands and put a `<br>` where a break is wanted.
 - Headless Chrome `--virtual-time-budget` on a page with infinite animations can screenshot at time
-  zero, with everything still hidden. Check motion with `agent-browser` and a real `wait`; for final
-  states, give the page a `?still` switch that turns animation off.
+  zero, with everything still hidden. Check motion with `agent-browser`, waiting for the state itself
+  (`wait <selector>` or `wait --fn` on the class that marks it, or `transitionend`), never a fixed
+  delay: a shot after a timer catches a transition halfway and reads as a bug. A state the shot
+  missed is unchecked, not taken from the source. For final states, give the page a `?still` switch
+  that turns animation off.
+- A scripted walkthrough gives false results unless it acts like a user: use `agent-browser click`,
+  not an `eval`'d `.click()`, which fires no `pointerdown` and so fails outside-click handlers; wait
+  for the new element, not a selector the outgoing one still matches; stop at the first timed-out
+  wait instead of reading the null-element errors after it; and wrap `eval` code in a block, since
+  a top-level `const` fails as already declared on the next call.
 - An inlined SVG filled with `url(#id)`: stripping `id` attributes breaks the fill, and a gradient
   defined inside a `display:none` slide paints nothing for later copies that share its id. Give each
   inlined copy its own ids.
