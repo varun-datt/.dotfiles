@@ -1,6 +1,6 @@
 ---
 name: planning-work
-description: Decide which work comes first and how long it takes - rank work by value (gates first, then cost of delay divided by the scarce resource, with a card of measured and judged inputs), estimate it in minutes from measured pace, and plan, run and report a window of unattended work. Use when proposing, ranking or planning work in any repository (what to do next, a run's plan, a fix, a flaky test or a debt payment), when asked for an estimate or "how long will this take", when the owner approves a list of items to build, or when the owner leaves the agent to work alone for some hours. Not for project schedules, story points or other people's work.
+description: Decide which work comes first and how long it takes - rank work by value (gates first, then cost of delay divided by the scarce resource, with a card of measured and judged inputs), estimate it in minutes from measured pace, and plan, run and report a window of unattended work. Use when proposing, ranking or planning work in any repository (what to do next, a run's plan, a fix, a flaky test or a debt payment), when asked for an estimate or "how long will this take", when the owner approves a list of items to build, or when the owner leaves the agent to work alone for some hours. Also when recording, closing, archiving, labelling or reviewing a backlog item, an idea or a tech-debt row, in any kind of repository. Not for project schedules, story points or other people's work.
 ---
 
 # planning-work
@@ -20,6 +20,12 @@ corrected by this agent's judged history. Forecast by Monte Carlo. Evidence and 
 note `00-inbox/research-agent-work-planning/findings-estimation.md`.
 
 `scripts/estimates.py` keeps the history in `~/.agents/state/estimates.jsonl` (or `$ESTIMATES_LOG`).
+
+## Backlog
+
+Work to do has one home per repository, holds only items worth the time and credits, and is
+reviewed weekly. Recording, closing, labelling and reviewing items, and where the backlog lives
+for each kind of repository: [references/backlog.md](references/backlog.md).
 
 ## Before
 
