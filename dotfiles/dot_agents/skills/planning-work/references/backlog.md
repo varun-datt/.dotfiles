@@ -26,6 +26,14 @@ it, in `~/sandbox/personal/agent-mission-control/research/`: `2026-11-20-backlog
    dependencies, not from labels.
 7. **Tech debt is an item** labelled `debt`, under the same bar (rule 2), not a separate list,
    unless the repository has no backlog (the table below).
+8. **A milestone is one outcome, named by what is then true,** with a done-when check the owner
+   can run in minutes; never a plan group, a phase ("feature complete") or one feature, which is
+   an item. One milestone is open (now) and one is next; each holds what one to two weeks at the
+   measured pace can finish. Milestones carry no dates; an appetite (days before scope is cut)
+   is the limit when one is wanted. Items with no milestone are Later, reviewed when a milestone
+   closes: promoted into the next one, kept, or deleted once kept untouched through two reviews.
+   Retire a milestone by archiving it, so Done items that name it stay readable. Research:
+   `2026-11-21-milestones.md` in the folder above.
 
 ## Where the backlog lives
 
@@ -47,6 +55,8 @@ the owner rules by exception:
 - items untouched for four weeks or more: still worth it, or delete;
 - anything left outside the one home (an ideas file, a debt list, a plan's run log): make it an item
   or delete it;
-- Done items still in the open list: move them.
+- Done items still in the open list: move them;
+- an open milestone with nothing left but its check, or no milestone open: run the check and
+  review Later (rule 8).
 
 A review that finds nothing says so in one line.
