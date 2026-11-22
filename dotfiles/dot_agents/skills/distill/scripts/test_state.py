@@ -66,6 +66,25 @@ class StateTest(unittest.TestCase):
         self.file.write_text(CURRENT + "- [ ] 2026-11-20 renew the token\n")
         self.assertEqual(run(["check", str(self.file)]), (0, ""))
 
+    def test_review_line_naming_no_choice_is_refused(self):
+        t = state.token(self.file)
+        new = CURRENT + "- [ ] Review the not-approved choices in chat 8cc27529's final report.\n"
+        rc, err = run(["write", str(self.file), "--expect", t], new)
+        self.assertEqual(rc, 4)
+        self.assertIn("review lines name no choice (lines 16)", err)
+        self.assertEqual(self.file.read_text(), CURRENT)
+
+    def test_review_line_naming_its_choices_is_written(self):
+        t = state.token(self.file)
+        new = CURRENT + "- [ ] Review its not-approved choices (PLAN row): a held message is sent when setup fails.\n"
+        self.assertEqual(run(["write", str(self.file), "--expect", t], new), (0, ""))
+
+    def test_check_warns_on_a_review_line_naming_no_choice(self):
+        self.file.write_text(CURRENT + "- [ ] Review AMC-258's two not-approved choices in its file.\n")
+        rc, err = run(["check", str(self.file)])
+        self.assertEqual(rc, 1)
+        self.assertIn("review lines that name no choice (lines 16)", err)
+
     def test_missing_file(self):
         rc, err = run(["check", str(self.dir / "nope.md")])
         self.assertEqual(rc, 1)

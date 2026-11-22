@@ -23,6 +23,12 @@ SCHEMA = "agent-state/v2"
 DATE = r"20\d\d-\d\d-\d\d"
 DATED_HEADING = re.compile(rf"^#+ .*\b{DATE}\b")
 DATED_ITEM = re.compile(rf"^\s*[-*] (\[[xX]\] )?[*_(\[]*{DATE}\b")
+POINTER_REVIEW = re.compile(r"(?i)^\s*- \[ \].*\breview\b.*\bnot.approved\b(?!.*:\s*\S)")
+POINTER_HINT = "after a colon, name each choice that passes the review bar and what it changes"
+
+
+def pointer_reviews(text):
+    return [n for n, line in enumerate(text.splitlines(), 1) if POINTER_REVIEW.match(line)]
 
 
 def token(path):
@@ -41,6 +47,9 @@ def findings(path):
     if dated:
         shown = ", ".join(map(str, dated[:5])) + (" ..." if len(dated) > 5 else "")
         out.append(f"{len(dated)} dated diary lines (lines {shown}): keep current state, not a log")
+    pointers = pointer_reviews("\n".join(lines))
+    if pointers:
+        out.append(f"review lines that name no choice (lines {', '.join(map(str, pointers))}): {POINTER_HINT}")
     return out
 
 
@@ -78,6 +87,10 @@ def write(file, expect, content):
     if not content.strip():
         print(f"{file}: refused, the new content is empty", file=sys.stderr)
         return 2
+    pointers = pointer_reviews(content)
+    if pointers:
+        print(f"{file}: refused, review lines name no choice (lines {', '.join(map(str, pointers))}): {POINTER_HINT}", file=sys.stderr)
+        return 4
     fd = os.open(path.parent, os.O_RDONLY)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
