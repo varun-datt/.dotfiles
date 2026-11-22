@@ -24,7 +24,7 @@ note `00-inbox/research-agent-work-planning/findings-estimation.md`.
 ## Backlog
 
 Work to do has one home per repository, holds only items worth the time and credits, and is
-reviewed weekly. Recording, closing, labelling and reviewing items, and where the backlog lives
+reviewed weekly. Recording, closing, labelling, placing in a milestone and reviewing items, and where the backlog lives
 for each kind of repository: [references/backlog.md](references/backlog.md).
 
 ## Before

@@ -32,6 +32,9 @@ it, in `~/sandbox/personal/agent-mission-control/research/`: `2026-11-20-backlog
    measured pace can finish. Milestones carry no dates; an appetite (days before scope is cut)
    is the limit when one is wanted. Items with no milestone are Later, reviewed when a milestone
    closes: promoted into the next one, kept, or deleted once kept untouched through two reviews.
+   An item goes into the milestone whose done-when it moves toward; when none does, propose a new
+   milestone with its done-when rather than the nearest one, so the milestone shows what must
+   finish before an outcome is usable.
    Retire a milestone by archiving it, so Done items that name it stay readable. Research:
    `2026-11-21-milestones.md` in the folder above.
 
