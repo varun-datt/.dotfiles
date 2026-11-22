@@ -34,6 +34,7 @@ The eval-set format is skill-creator's: a JSON list of `{"query": ..., "should_t
 2. Retire candidates: never-used skills, grouped by the source they were installed from (`~/.agents/.skill-lock.json`), with days installed. A whole pack unused is one decision.
 3. Authoring-only skills: say they were loaded and edited in the same sessions, so they are probably used. Never list them for retirement.
 4. Low use: skills used in one or two sessions over a long install period, as a separate list.
+5. Demote candidates: always-loaded rules (the user instructions, a repo's `AGENTS.md`) and listed skills whose situation did not arise and that were not cited in the sessions since each of the last two reviews, each proposed one level down (rule to a skill body or the gotchas file, listed skill to manual-only with `disable-model-invocation`). Leave out any that guards a severe, rare failure (data loss, a leak, a destructive command). Session logs are a proxy for use here: say so with the counts.
 
 **Missed triggers** for a skill:
 1. Find sessions where its topic came up but it did not load: search the session store for the skill's domain words, then check the usage JSON for those session ids.
