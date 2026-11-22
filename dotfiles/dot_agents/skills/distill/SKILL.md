@@ -70,6 +70,8 @@ Merge candidates that say the same thing. Keep one only if it passes every test 
 
 Expect few: most sources leave a handful of records. When more than about ten pass, apply the tests again, harder, and merge before writing; a long list is the bloat this step exists to stop.
 
+Then weigh the home: a record's cost is paid each time its home loads. An always-loaded home (the user instructions, `AGENTS.md`, a skill's description) takes it only when most sessions there need it, an agent was seen getting it wrong without it, and no check or hook could enforce it; otherwise it goes to the narrowest home read on demand (a skill body, the gotchas file, the item or commit). A fix in code or a check beats any record: propose the fix as an item instead of writing a gotcha.
+
 Give each kept candidate a **kind**: `fact`, `rule` (always or never), `procedure` (multi-step how-to), `event` (a decision, incident or outside change, with its date; not a merge, deploy or ticket update, which their own history holds; an incident that meets a postmortem trigger in [references/layout.md](references/layout.md) is offered the postmortem template), or `lesson` (expected, got, why, next time).
 
 Give it a **destination**:
@@ -85,7 +87,7 @@ True for this repository but unsafe to commit there (private, employer or person
 
 1. Write each entry as one concrete, checkable line, conclusion first, with its reason and a citation (path and line, commit, command or URL).
 2. Before writing, re-open the cited source live (re-run, re-read, re-fetch) and note the commit or time. If it disagrees, write the corrected version.
-3. Search the target for the same concept: update the existing entry rather than adding a near-duplicate, and fix or remove any entry this session proved wrong.
+3. Search the target for the same concept: update the existing entry rather than adding a near-duplicate, and fix or remove any entry this session proved wrong. Also remove what the home no longer needs: a gotcha or rule that a check or the code now enforces, a rule for one kind of task (move it to that skill).
 4. Facts and events may be written directly. A new or changed `rule`, `procedure` or skill is shown as a diff and waits for the user's yes.
 5. Keep an always-loaded file under about 200 lines; move detail into a linked file.
 6. After editing a table or heading, re-read it: same cell count in every row, headings intact, nothing duplicated by a partial match.
@@ -116,4 +118,4 @@ True for this repository but unsafe to commit there (private, employer or person
 
 ## Handoff
 
-Session mode only. A handoff is not a yes to distill: list what is worth distilling, and distill only on the user's explicit yes. Then end with a short prompt that starts the next session: the goal, the user's decisions in their own words (apart from defaults and the agent's own picks, which are marked `not approved`), where the records are, the first step, and anything waiting on the user. Put it last, in a fenced `text` block under the heading "Next session". Do not save it as a file.
+Session mode only. A handoff is not a yes to distill: list only the candidates that pass step 3 and its home test, with a count of those dropped, and distill only on the user's explicit yes. Then end with a short prompt that starts the next session: the goal, the user's decisions in their own words (apart from defaults and the agent's own picks, which are marked `not approved`), where the records are, the first step, and anything waiting on the user. Put it last, in a fenced `text` block under the heading "Next session". Do not save it as a file.
