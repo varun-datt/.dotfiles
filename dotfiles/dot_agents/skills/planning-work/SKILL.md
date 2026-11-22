@@ -45,7 +45,9 @@ for each kind of repository: [references/backlog.md](references/backlog.md).
      group into, and ask once. Runs inside the approved budget need no further ask; ask again only
      to go over it.
 3. Split the work into items that each end in a commit or a finished artifact, not in a question.
-   One feature at a time, its tests and doc updates inside it.
+   One feature at a time, its tests and doc updates inside it. A proposal or plan the owner rules
+   on gives each scope word a number or a list ("one to three real tests per path", not
+   "critical paths stay real"), so the ruling cannot mean two things.
 4. Give each item a kind from [references/pace.md](references/pace.md) and an estimate with its
    method, best first:
    - `history`: `estimates.py estimate --kind fix` gives the P50 and P90 once the kind has 5
@@ -153,7 +155,9 @@ for each kind of repository: [references/backlog.md](references/backlog.md).
   go over it.
 - When a feature turns out to need an enabler (a fix, a spike, some debt), take the enabler next and
   re-forecast.
-- Carry each item to completion or to a blocker. Where a case is unclear, let
+- Carry each item to completion or to a blocker. An item is Done only when its stated targets
+  are met or the owner accepts less after seeing the gap; a follow-up for the rest carries the
+  owner's words and no condition the owner did not give. Where a case is unclear, let
   research decide it, say so in the commit and the plan, and keep it for the owner's review.
 - When an item blocks on a decision, write the question down and take the next item. A question
   that blocks nothing never ends a turn: it goes in the session memory for the final report. Only
