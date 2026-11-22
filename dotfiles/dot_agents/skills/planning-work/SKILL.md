@@ -194,6 +194,10 @@ for each kind of repository: [references/backlog.md](references/backlog.md).
 - The run's spend in the final message is the whole chat's over the run plus every worker round's
   (`mine.py <run> --chat <the chat's debug-log folder>`), not the sum of item credits: item windows
   leave out the spend between items, and a chat's own figure leaves out its workers.
+- Build the final message's Not approved and Follow-ups lists at report time from the item's
+  commits and the recorded rulings, never copied from a plan or a compaction summary: each line
+  names its source and the ruling it was checked against, and a line that goes against a ruling
+  is reported as a gap with what closes it, never as a choice.
 - Before the final message, write each `not approved` choice and each pattern to discuss into the
   file the repository keeps them in (its plan, map or state file); the final message points there
   and never holds their only copy.

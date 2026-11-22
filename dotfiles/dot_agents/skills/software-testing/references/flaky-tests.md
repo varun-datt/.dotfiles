@@ -49,6 +49,7 @@ alone, blocks the change.
 | Shared ports, folders or state; test order | Passes alone, fails in the suite or when two runs overlap | A temp folder per test; port 0, or a port derived from the process id; no shared mutable fixture |
 | Probe on an element a re-render removes | A layout probe asks for one element's box (Playwright `boundingBox()`) while the view switches layout; the element is replaced and the call waits for it until the test times out | Read every box in one `page.evaluate` that returns null for a missing element, inside a poll |
 | Child-process-heavy tests near the timeout | git or subprocess tests time out under load | Share a read-only fixture per file; a longer timeout is not the fix |
+| A field the app fills in late | The app prefills a field after it shows (a recent value, a default); the test's `fill()` races it, and under load the field holds both | Fill and assert the exact value inside a retry (Playwright `expect(async () => { … }).toPass()`), or wait for the prefill before filling |
 
 Never only lengthen a wait: find what the test is really waiting for, and wait for that.
 
