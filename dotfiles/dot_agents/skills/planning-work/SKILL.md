@@ -153,6 +153,11 @@ for each kind of repository: [references/backlog.md](references/backlog.md).
 - Re-run the forecast after each item, and move the overflow line if it shifts.
 - Count each live run's paid calls against the approved budget, and ask before a run that would
   go over it.
+- Before a command expected to run over 5 minutes (a whole-suite run, a mutation run, a long
+  build), write its expected minutes, from a measured or documented run, and a time limit into
+  the plan, and wait on it with `wait-exit --log L --budget <limit>`. When the wait stops over
+  budget (exit 123), stop the command and change the method (fewer files or tests, a narrower
+  range) or ask; never wait again on the same command unchanged.
 - When a feature turns out to need an enabler (a fix, a spike, some debt), take the enabler next and
   re-forecast.
 - Carry each item to completion or to a blocker. An item is Done only when its stated targets

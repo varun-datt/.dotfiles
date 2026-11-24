@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# wait-exit --pid N | --file F [--timeout S] [--log L [--stall MIN]]: wait for one process to end, or for F to hold an exit code.
+# wait-exit --pid N | --file F [--timeout S] [--log L [--stall MIN] [--budget MIN]]: wait for one process to end, or for F to hold an exit code.
 # Never matches processes by text: `pgrep -f` also matches other wait loops whose code holds the text.
 import argparse
 import os
@@ -12,6 +12,23 @@ import time
 CODE = re.compile(r"\s*(-?\d+)\s*")
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 FAIL = r"(^|\s)(FAIL|✘|×)\s|^\s*\d+ failed\b|error TS\d+|^\s*Error:"
+DURATION = r"(?:\d+\s*(?:hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b\s*)+|\d+:\d{2}(?::\d{2})?"
+FORECAST = re.compile(rf"(?i)\b(?:remaining|eta|left)\b\s*[:=]?\s*~?\s*({DURATION})|~?\s*({DURATION})\s*(?:remaining|left)\b")
+UNIT = re.compile(r"(?i)(\d+)\s*([hms])")
+
+
+def forecast_seconds(line):
+    """Seconds a progress line says are left (Stryker's "remaining: ~1h 13m", "ETA 4:05"), else None."""
+    m = FORECAST.search(line)
+    if not m:
+        return None
+    text = (m.group(1) or m.group(2)).strip()
+    if ":" in text:
+        total = 0
+        for part in text.split(":"):
+            total = total * 60 + int(part)
+        return float(total)
+    return float(sum(int(n) * {"h": 3600, "m": 60, "s": 1}[u.lower()] for n, u in UNIT.findall(text)))
 
 
 def remaining(deadline):
@@ -114,6 +131,7 @@ class Progress:
         self.offset, self.partial, self.newest = 0, "", ""
         self.start = time.monotonic()
         self.next_line = self.start + every
+        self.forecast, self.forecasts = None, 0
 
     def say(self, text):
         s = int(time.monotonic() - self.start)
@@ -135,11 +153,16 @@ class Progress:
             line = ANSI.sub("", line).strip()
             if line:
                 self.newest = line
+                left = forecast_seconds(line)
+                if left is not None:
+                    self.forecast, self.forecasts = time.monotonic() + left, self.forecasts + 1
             if self.fail.search(line):
                 self.say(f"failure: {line[:200]}")
         if not final and time.monotonic() >= self.next_line:
             self.say(self.newest[:160] or f"nothing in {self.path} yet")
             self.next_line += self.every
+            return True
+        return False
 
 
 def cpu_seconds(text):
@@ -216,20 +239,59 @@ class Stall:
         return None
 
 
+class Budget:
+    """The command's time limit: passed, or forecast to pass on two progress lines in a row
+    (a first forecast is often far off)."""
+
+    def __init__(self, limit, progress):
+        self.limit, self.progress = limit, progress
+        self.seen, self.strikes = 0, 0
+
+    def check(self, ticked):
+        p = self.progress
+        now = time.monotonic()
+        if now - p.start >= self.limit:
+            return "stop", now - p.start
+        if not ticked or p.forecasts == self.seen:
+            return None, None
+        self.seen = p.forecasts
+        total = p.forecast - p.start
+        self.strikes = self.strikes + 1 if total > self.limit else 0
+        if self.strikes >= 2:
+            return "stop", total
+        return ("warn", total) if self.strikes == 1 else (None, None)
+
+
 def idle_text(seconds):
     return f"{seconds / 60:g} min" if seconds >= 60 else f"{seconds:g} s"
 
 
-def with_log(wait, still, deadline, progress, stall=None):
+def span_text(seconds):
+    return f"{seconds / 60:.1f} min" if seconds >= 60 else f"{seconds:.0f} s"
+
+
+def with_log(wait, still, deadline, progress, stall=None, budget=None):
     ticked = False
     while True:
         step = time.monotonic() + min(1.0, stall.every if stall else 1.0)
         result = wait(step if deadline is None else min(step, deadline))
         done = result != still or (deadline is not None and time.monotonic() >= deadline)
-        progress.poll(final=done)
+        line = progress.poll(final=done)
         if done:
             return result, ticked
         ticked = True
+        if budget:
+            over, total = budget.check(line)
+            limit = idle_text(budget.limit)
+            if over == "warn":
+                progress.say(f"over budget? the log forecasts {span_text(total)} in all, past the {limit} budget")
+            elif over == "stop":
+                said = (f"{span_text(total)} have passed" if total <= time.monotonic() - progress.start + 1
+                        else f"the log forecasts {span_text(total)} in all")
+                progress.say(f"over budget: {said}, past the {limit} budget. The command was not stopped. "
+                             "Stop it and change the method (fewer files or tests, a narrower range), or ask; "
+                             "wait again with a larger --budget only for a stated reason.")
+                return "over budget", ticked
         verdict = stall.check(progress.offset) if stall else None
         if verdict == "warn":
             progress.say(f"stalled? no new output and no CPU use for {idle_text(stall.limit / 2)}; "
@@ -260,6 +322,10 @@ def main(argv):
                     help="with --log: warn at half and stop waiting (exit 125, the command left running) when "
                          "the log has not grown and the command's processes used no CPU for MIN minutes "
                          "(default 30; 0 turns it off)")
+    ap.add_argument("--budget", type=float, metavar="MIN",
+                    help="with --log: the command's time limit in minutes from the start of the wait. Stop "
+                         "waiting (exit 123, the command left running) when it passes, or when the log's own "
+                         "forecast (\"remaining: ~1h 13m\") puts the end past it on two progress lines in a row")
     a = ap.parse_args(argv)
     if a.pid is not None and a.pid < 1:
         ap.error("--pid must be 1 or more (0 and below name process groups)")
@@ -271,6 +337,8 @@ def main(argv):
         ap.error("--every must be more than 0")
     if a.stall < 0:
         ap.error("--stall must be 0 or more")
+    if a.budget is not None and (a.budget <= 0 or a.log is None):
+        ap.error("--budget takes minutes more than 0, and needs --log")
     try:
         re.compile(a.fail)
     except re.error as e:
@@ -280,13 +348,16 @@ def main(argv):
     if a.log is not None:
         progress = Progress(a.log, a.fail, a.every)
         stall = Stall(a.stall * 60, a.log, a.pid) if a.stall else None
-        wait_with = lambda wait, still: with_log(wait, still, deadline, progress, stall)
+        budget = Budget(a.budget * 60, progress) if a.budget else None
+        wait_with = lambda wait, still: with_log(wait, still, deadline, progress, stall, budget)
     else:
         wait_with = lambda wait, still: with_dots(wait, still, deadline, a.dots)
     if a.pid is not None:
         result, ticked = wait_with(lambda d: wait_pid(a.pid, d), "timeout")
         if result == "stalled":
             return 125
+        if result == "over budget":
+            return 123
         if result == "gone" and not ticked:
             print(f"pid {a.pid} was not running")
             return 0
@@ -298,6 +369,8 @@ def main(argv):
     code, _ = wait_with(lambda d: wait_file(a.file, d), None)
     if code == "stalled":
         return 125
+    if code == "over budget":
+        return 123
     if code is None:
         print(f"{a.file}: no exit code after {a.timeout:g} s")
         return 124

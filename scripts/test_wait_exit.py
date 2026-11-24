@@ -364,6 +364,86 @@ class Stall(unittest.TestCase):
         self.assertEqual(mod.cpu_seconds("1-02:03:04"), 86400 + 2 * 3600 + 3 * 60 + 4)
 
 
+class Budget(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = os.path.join(self.tmp.name, "run.exit")
+        self.log = os.path.join(self.tmp.name, "run.log")
+        open(self.log, "w").close()
+
+    def lines(self, text, every, count):
+        stop = threading.Event()
+
+        def go():
+            for _ in range(count):
+                if stop.is_set():
+                    return
+                with open(self.log, "a") as f:
+                    f.write(text + "\n")
+                time.sleep(every)
+        t = threading.Thread(target=go, daemon=True)
+        t.start()
+        self.addCleanup(lambda: (stop.set(), t.join()))
+        return t
+
+    def test_forecasts_are_read_from_progress_lines(self):
+        mod = load()
+        stryker = "Mutation testing 5% (elapsed: ~3m, remaining: ~1h 13m) 11/200 tested (0 survived, 0 timed out)"
+        self.assertEqual(mod.forecast_seconds(stryker), 73 * 60)
+        self.assertEqual(mod.forecast_seconds("remaining: ~57m"), 57 * 60)
+        self.assertEqual(mod.forecast_seconds("ETA 4:05"), 245)
+        self.assertEqual(mod.forecast_seconds("about 2 min 30 s left"), 150)
+        self.assertEqual(mod.forecast_seconds("~90s remaining"), 90)
+        for line in ("Mutation testing 0% (elapsed: <1m, remaining: n/a) 6/200 tested",
+                     "elapsed: ~10m", "3 tests left", "files left: 12"):
+            with self.subTest(line=line):
+                self.assertIsNone(mod.forecast_seconds(line))
+
+    def test_one_far_forecast_warns_and_a_second_in_a_row_stops(self):
+        mod = load()
+        p = mod.Progress(self.log, mod.FAIL, 60)
+        b = mod.Budget(600, p)
+        p.forecast, p.forecasts = p.start + 3600, 1
+        self.assertEqual(b.check(True)[0], "warn")
+        self.assertEqual(b.check(True), (None, None), "the same forecast counted twice")
+        p.forecast, p.forecasts = p.start + 60, 2
+        self.assertEqual(b.check(True), (None, None))
+        p.forecast, p.forecasts = p.start + 3600, 3
+        self.assertEqual(b.check(True)[0], "warn")
+        p.forecast, p.forecasts = p.start + 3600, 4
+        self.assertEqual(b.check(False), (None, None), "checked between progress lines")
+        self.assertEqual(b.check(True)[0], "stop")
+
+    def test_a_forecast_past_the_budget_stops_the_wait_and_leaves_the_command_running(self):
+        self.lines("Mutation testing 5% (elapsed: <1m, remaining: ~1h 0m) 11/200 tested", 0.2, 100)
+        r = run("--file", self.path, "--log", self.log, "--every", "0.5", "--budget", "5", timeout=30)
+        self.assertEqual(r.returncode, 123, r.stdout + r.stderr)
+        self.assertRegex(r.stdout, r"over budget\? the log forecasts 60\.0 min in all, past the 5 min budget")
+        self.assertRegex(r.stdout, r"over budget: the log forecasts 60\.0 min in all, past the 5 min budget\. The command was not stopped")
+        self.assertFalse(os.path.exists(self.path))
+
+    def test_a_forecast_inside_the_budget_waits_for_the_end(self):
+        self.lines("Mutation testing 50% (elapsed: <1m, remaining: ~1m) 100/200 tested", 0.2, 15)
+        t = write_later(self.path, "0\n", 3)
+        r = run("--file", self.path, "--log", self.log, "--every", "0.5", "--budget", "5", timeout=30)
+        t.join()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertNotIn("over budget", r.stdout)
+
+    def test_the_budget_passing_stops_the_wait_without_a_forecast(self):
+        t0 = time.monotonic()
+        r = run("--file", self.path, "--log", self.log, "--budget", "0.03", timeout=30)
+        self.assertEqual(r.returncode, 123, r.stdout)
+        self.assertLess(time.monotonic() - t0, 10)
+        self.assertRegex(r.stdout, r"over budget: \d s have passed, past the 1\.8 s budget")
+
+    def test_a_budget_needs_a_log_and_minutes_above_0(self):
+        for args in (["--budget", "5"], ["--log", self.log, "--budget", "0"], ["--log", self.log, "--budget", "-1"]):
+            with self.subTest(args=args):
+                self.assertEqual(run("--file", self.path, *args).returncode, 2)
+
+
 class Usage(unittest.TestCase):
     def test_bad_use_exits_2(self):
         for args in ([], ["--pid", "1", "--file", "x"], ["--pid", "abc"], ["--pid", "0"],
