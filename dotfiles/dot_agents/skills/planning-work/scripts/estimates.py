@@ -693,7 +693,12 @@ SESSION_FIELDS = ("sessionId", "session_id", "transcript_path", "transcriptPath"
 
 
 def session_text(payload):
-    return " ".join(str((payload or {}).get(field) or "") for field in SESSION_FIELDS)
+    payload = payload or {}
+    own = payload.get("sessionId") or payload.get("session_id")
+    if own:
+        # A worker's stop names its parent's log path, so only its own id may match.
+        return str(own)
+    return " ".join(str(payload.get(field) or "") for field in SESSION_FIELDS)
 
 
 def guard_decision(run, records, at, payload=None):

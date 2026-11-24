@@ -651,6 +651,14 @@ class RunGuardTest(Isolated):
         self.assertIsNone(estimates.guard_decision(self.run, [], self.at, {"sessionId": "sdk-session-9"})[0])
         self.assertIsNone(estimates.guard_decision(self.run, [], self.at, {})[0])
 
+    def test_lets_a_worker_of_the_armed_chat_end_its_turn(self):
+        parent_log = f"/x/session-state/{self.run['session']}/events.jsonl"
+        worker = {"sessionId": "worker-7", "transcriptPath": parent_log, "agentId": "worker-7"}
+        self.assertIsNone(estimates.guard_decision(self.run, [], self.at, worker)[0])
+        self.assertIsNone(estimates.guard_decision(self.run, [], self.at, {"sessionId": "worker-7", "transcriptPath": parent_log})[0])
+        chat = {"sessionId": self.run["session"], "transcriptPath": parent_log}
+        self.assertIsNotNone(estimates.guard_decision(self.run, [], self.at, chat)[0])
+
     def test_a_clock_stop_time_is_its_next_occurrence(self):
         late = datetime(2026, 10, 25, 23, 0, tzinfo=timezone.utc)
         self.assertEqual(estimates.until_time("06:02", late), datetime(2026, 10, 26, 6, 2, tzinfo=timezone.utc))
