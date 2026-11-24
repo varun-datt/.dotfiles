@@ -61,6 +61,8 @@ A view can be rich and still quiet. Evidence: AMC's note
 
 ## Patterns
 
+A pattern that holds beyond one app gets a row here; an app's own list says how it applies the row.
+
 | Pattern | Rule | Source |
 | --- | --- | --- |
 | Progressive disclosure | Show what most visits need; defer the rest one click away; at most two levels; label the way to the second | [NN/g](https://www.nngroup.com/articles/progressive-disclosure/) |
@@ -72,6 +74,8 @@ A view can be rich and still quiet. Evidence: AMC's note
 | Resizable panes | A side panel whose content varies gets a window splitter: arrow keys move it, Enter collapses and restores, its size is kept | [WAI-ARIA APG](https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/) |
 | A picture wider than its pane | Do not fit it all when that makes text unreadable, nor centre on an arbitrary middle: open at the first item that matters, top-aligned, never below a readable zoom; check it at the narrowest width | AMC's Lens (a10), 2026-11-09; not researched |
 | Labels on lines | Try candidate spots along each line, from the middle outwards, and take the first that covers no node and no earlier label; check overlap on the rendered page, since a text-width estimate can be wrong | AMC's Lens (a10), 2026-11-09; not researched |
+| Cursor on open | A view the person opened on purpose puts the cursor where they will type next (a waiting question's first answer before the message box); never on a view that opened by itself, never while a dialog is open, and never taken from a control the person is using | [BOIA](https://www.boia.org/blog/accessibility-tips-be-cautious-when-using-autofocus), [VA.gov](https://design.va.gov/accessibility/focus-management), VS Code's chat input; AMC, 2026-11-24 |
+| Free-form answer box | An answer that may run past one line gets a box that grows with its words to about 10 lines, then scrolls; in a chat, Enter sends and Shift+Enter adds a line | [GOV.UK text input](https://design-system.service.gov.uk/components/text-input/), [VS Code](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatQuestionAnswerEditor.ts); AMC, 2026-11-24 |
 
 ## Check before calling a screen done
 
