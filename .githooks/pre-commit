@@ -11,4 +11,5 @@ for ident in GIT_AUTHOR_IDENT GIT_COMMITTER_IDENT; do
 done
 
 python3 -B scripts/check_install_names.py
+python3 -B scripts/check_skill_lengths.py
 exec python3 dotfiles/dot_agents/skills/commit-guard/scripts/guard.py --staged
