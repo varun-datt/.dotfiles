@@ -1,6 +1,11 @@
 import importlib.util
+import json
 import os
+import tempfile
 import unittest
+
+RUNS = tempfile.NamedTemporaryFile(suffix=".jsonl", delete=False).name
+os.environ["CHECK_RUNS"] = RUNS
 
 spec = importlib.util.spec_from_file_location("pre_tool_use", os.path.join(os.path.dirname(__file__), "pre-tool-use.py"))
 hook = importlib.util.module_from_spec(spec)
@@ -11,7 +16,35 @@ def terminal(command):
     return hook.decide({"toolName": "run_in_terminal", "toolArgs": {"command": command}})
 
 
+def runs():
+    with open(RUNS) as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
 class PreToolUseTest(unittest.TestCase):
+    def setUp(self):
+        os.environ["CHECK_RUNS"] = RUNS
+        open(RUNS, "w").close()
+
+    def test_each_question_call_leaves_a_run_record_per_question_check(self):
+        form = {"tool_name": "AskUserQuestion", "tool_input": {"message": "Pick one", "requestedSchema": {"properties": {}}}}
+        hook.decide(form)
+        self.assertEqual([(r["check"], r["outcome"], r["tool"], r["shape"]) for r in runs()],
+                         [("plain-questions", "pass", "AskUserQuestion", ["message", "requestedSchema"]),
+                          ("question-rules", "deny", "AskUserQuestion", ["message", "requestedSchema"])])
+        terminal("ls")
+        self.assertEqual(len(runs()), 2)
+
+    def test_a_check_that_crashes_is_recorded_not_silent(self):
+        broken = type("Broken", (), {"decide": staticmethod(lambda event: 1 / 0)})
+        saved = hook.CHECKS[2]
+        hook.CHECKS[2] = broken
+        try:
+            terminal("ls")
+        finally:
+            hook.CHECKS[2] = saved
+        self.assertEqual([(r["check"], r["outcome"]) for r in runs()], [("gated-steps", "error")])
+
     def test_refuses_a_question_with_code_formatting(self):
         out = hook.decide({"toolName": "vscode_askQuestions", "toolArgs": {"questions": [{"question": "Run `npm test`?"}]}})
         self.assertEqual(out.get("permissionDecision"), "deny")

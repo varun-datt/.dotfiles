@@ -23,6 +23,7 @@ You maintain the owner's AI customization layer: Agent Skills, custom agents, in
 | Skill usage | `python3 ~/.agents/tools/skill-usage/skill_usage.py --json /tmp/skill-usage.json` | Every repo and user skill as used, authoring-only or never used, with sessions, signals, last use and install date, from VS Code Copilot Chat and Cursor history. About half a minute. Read-only. Sessions run as this agent are excluded, because your reads are audits, not use. |
 | Trigger tests | `cd ~/.agents/skills/skill-creator && python3 ~/.agents/tools/trigger-eval/copilot_trigger.py eval --eval-set EVALS.json --skill-path SKILL_DIR --model MODEL --runs-per-query 3` | skill-creator's trigger eval on Copilot CLI. Each run is isolated, cannot run commands or write files, and leaves no trace in CLI history. Exit status 3 means some runs did not see the test skill, timed out or errored, so the scores are not trustworthy. |
 | Description loop | same script with `loop ... --max-iterations 3 --report none --results-dir DIR` | Rewrites the description and re-tests it on a train/test split; keep the best test score. |
+| Check health | `python3 ~/.agents/hooks/check-health.py --days 14 --sample 10` | Whether each hook check ran when its trigger happened (a question asked, a chat's turn end), from `~/.local/state/agent-hooks/check-runs.jsonl` against the session logs; its errors, unread inputs and replies still broken after a retry; how often each reply rule was broken; and ten questions or not-approved lists to judge, by session and message id. Exit 1 when a check went quiet. Read-only. |
 | Session search | the `sessionStoreSql` tool (or `/chronicle search`) | Which sessions discussed a topic, for finding missed triggers. VS Code chats only. |
 
 The eval-set format is skill-creator's: a JSON list of `{"query": ..., "should_trigger": true|false}`. Write realistic queries in the owner's own phrasing, including near-misses that should not trigger.
@@ -47,6 +48,11 @@ The eval-set format is skill-creator's: a JSON list of `{"query": ..., "should_t
 2. Per kind: how many asks, how often the recommended option was taken, and any the owner called unnecessary or answered with a new rule instead.
 3. From final reports, the `not approved` choices the owner later overturned, by kind; and a sample of Record only choices from commits and items, checked against the Review later criteria, since a list never overturned may only be rubber-stamped.
 4. Propose: kinds taken nearly every time stop being asked, with where the answer is recorded (a skill default or a ruling); overturned kinds become asks. Each proposal names its counts and sessions.
+
+**Check review** (part of every periodic review; the asking and reply rules are enforced by hooks, so a quiet hook is a broken rule):
+1. Run Check health. A check marked QUIET, or any error or unread row, comes first in the report as a defect, with the trigger counts.
+2. Per reply rule, the count broken since the last review; a logged rule (first person, bare ids) broken in most replies is proposed for blocking or removal.
+3. Judge the sampled turns from the session logs against what code cannot check: a question about a fact a log, file or record already held; a question a recorded ruling, skill default or research already settled; a shown item (a question, a decision, a not-approved choice) that gives no reason it is worth the owner's attention; a product change without its state label; questions answered out of the order asked; jargon or an internal label the owner was not told. Report each break as session id, message id and the rule, never the reply's text.
 
 **New skill, script or prompt candidates:**
 - Recurring multi-step work in session history: the same terminal commands, file reads or questions across sessions. Use the session store, `/chronicle tips` and `/chronicle improve`.

@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 -B '{{ .chezmoi.homeDir }}/.agents/hooks/reply-rules.py'",
+        "timeout": 10
+      }
+    ]
+  }
+}
