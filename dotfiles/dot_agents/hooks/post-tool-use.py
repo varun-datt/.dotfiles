@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import re
 import sys
 import time
 
@@ -33,24 +34,72 @@ def find_answers(value):
     return None
 
 
-def rows(event):
-    name = event.get("toolName") or event.get("tool_name") or ""
-    if not rules.ASK.search(name):
-        return []
-    args = event.get("toolArgs", event.get("tool_input", {}))
-    if isinstance(args, str):
-        args = json.loads(args)
-    answers = find_answers({k: v for k, v in event.items() if k not in ("toolArgs", "tool_input")})
-    if answers is None:
-        return []
-    out = []
-    for q in args.get("questions") or []:
-        sorted_as = rules.opening(q)
-        answer = answers.get(q.get("header"))
-        if sorted_as is None or not isinstance(answer, dict) or answer.get("skipped"):
+RESPONDED = re.compile(r"User responded:\s*(?P<answer>.*)", re.S)
+
+
+def find_text(value, pattern):
+    if isinstance(value, str):
+        m = pattern.search(value)
+        return m.group("answer").strip() if m else None
+    items = value.values() if isinstance(value, dict) else value if isinstance(value, list) else []
+    for v in items:
+        found = find_text(v, pattern)
+        if found is not None:
+            return found
+    return None
+
+
+def form_answers(text, fields):
+    """ask_user's answer text, "User responded: a=1, b=x, y", split back into its fields; one field may come bare."""
+    keys = sorted([*fields, *(f + "_words" for f in fields)], key=len, reverse=True)
+    marks = list(re.finditer(r"(?:^|, )(" + "|".join(map(re.escape, keys)) + r")=", text)) if keys else []
+    if not marks:
+        return {next(iter(fields)): text} if len(fields) == 1 else None
+    return {m.group(1): text[m.end():marks[i + 1].start() if i + 1 < len(marks) else len(text)].strip()
+            for i, m in enumerate(marks)}
+
+
+def took_form_recommendation(q, answers):
+    picked_any = False
+    for name, field in q["fields"].items():
+        recommended = [o for o in rules.field_options(field) if o["recommended"]]
+        given = answers.get(name)
+        if answers.get(name + "_words"):
+            return False
+        if not recommended:
+            if given and field.get("type") == "string" and not field.get("enum") and not field.get("oneOf"):
+                return False
             continue
-        recommended = [o.get("label") for o in q.get("options") or [] if o.get("recommended")]
-        took = bool(recommended) and answer.get("selected") == recommended and not answer.get("freeText")
+        value = recommended[0]["value"]
+        if given is None or not (given == value or value.startswith(given + ".") or given.lower() == value.lower()):
+            return False
+        picked_any = True
+    return picked_any
+
+
+def rows(event):
+    if not rules.is_question(event):
+        return []
+    args = rules.tool_args(event)
+    rest = {k: v for k, v in event.items() if k not in ("toolArgs", "tool_input")}
+    out = []
+    for q in rules.questions_in(args):
+        sorted_as = rules.opening(q)
+        if sorted_as is None:
+            continue
+        if "fields" in q:
+            text = find_text(rest, RESPONDED)
+            answers = form_answers(text, q["fields"]) if text is not None else None
+            if answers is None:
+                continue
+            took = took_form_recommendation(q, answers)
+        else:
+            answers = find_answers(rest)
+            answer = (answers or {}).get(q.get("header"))
+            if not isinstance(answer, dict) or answer.get("skipped"):
+                continue
+            recommended = [o.get("label") for o in q.get("options") or [] if o.get("recommended")]
+            took = bool(recommended) and answer.get("selected") == recommended and not answer.get("freeText")
         out.append({"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "reason": sorted_as[0], "kind": sorted_as[1],
                     "header": q.get("header"), "took_recommended": took})
     return out
