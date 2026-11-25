@@ -40,6 +40,9 @@ it, in `~/sandbox/personal/agent-mission-control/research/`: `2026-11-20-backlog
    finish before an outcome is usable.
    Retire a milestone by archiving it, so Done items that name it stay readable. Research:
    `2026-11-21-milestones.md` in the folder above.
+9. **Combine before adding.** Whenever an item is added, updated or moved, check the backlog for
+   items that overlap it and propose combining them into one item that solves the whole problem;
+   a case an existing item covers is added to that item, not recorded again.
 
 ## Where the backlog lives
 
