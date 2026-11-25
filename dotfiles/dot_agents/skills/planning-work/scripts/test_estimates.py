@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -62,6 +63,8 @@ class Isolated(unittest.TestCase):
         os.environ["ESTIMATES_LOG"] = str(Path(self.dir.name) / "log.jsonl")
         os.environ["ESTIMATES_RUN"] = str(Path(self.dir.name) / "run.json")
         os.environ["ESTIMATES_DEBUG_ROOTS"] = str(Path(self.dir.name) / "workspaceStorage")
+        os.environ["ESTIMATES_CLI_SESSIONS"] = str(Path(self.dir.name) / "session-state")
+        os.environ["AMC_HOME"] = str(Path(self.dir.name) / "amc")
         os.environ["FAKE_GH_MODE"] = "used"
         Path(os.environ["FAKE_GH_CALLS"]).unlink(missing_ok=True)
 
@@ -175,6 +178,42 @@ class CreditsTest(Isolated):
                 estimates.main(["end", "--id", "q"])
         [item] = estimates.completed(estimates.read())
         self.assertEqual((item["actual"], item["wall_min"]), (24.0, 40.0))
+
+    def test_a_cli_chat_items_actual_leaves_out_its_question_waits_and_repause_fixes_older_items_once(self):
+        t0 = datetime(2026, 11, 25, 8, 0, tzinfo=timezone.utc)
+        root = Path(os.environ["ESTIMATES_CLI_SESSIONS"])
+        stamp = lambda minutes: (t0 + timedelta(minutes=minutes)).isoformat().replace("+00:00", "Z")
+        def events(session, calls):
+            (root / session).mkdir(parents=True)
+            rows = []
+            for n, (tool, start, end) in enumerate(calls):
+                rows.append({"type": "tool.execution_start", "timestamp": stamp(start), "data": {"toolCallId": f"c{n}", "toolName": tool}})
+                rows.append({"type": "tool.execution_complete", "timestamp": stamp(end), "data": {"toolCallId": f"c{n}"}})
+            (root / session / "events.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        events("cli-a", [("ask_user", 5, 65), ("bash", 70, 80), ("ask_user", 85, 85.001), ("ask_user", 90, 95)])
+        with contextlib.redirect_stdout(io.StringIO()):
+            with mock.patch.object(estimates, "now", return_value=t0):
+                estimates.main(["start", "--id", "a", "--kind", "fix", "--estimate", "4", "--method", "rounds", "--session", "cli-a"])
+            with mock.patch.object(estimates, "now", return_value=t0 + timedelta(minutes=100)):
+                estimates.main(["end", "--id", "a"])
+        [item] = estimates.completed(estimates.read())
+        self.assertEqual((item["actual"], item["wall_min"], item["paused_min"], item["questions"]), (35.0, 100.0, 65.0, 2))
+
+        events("cli-b", [("ask_user", 10, 40)])
+        Path(os.environ["AMC_HOME"]).mkdir()
+        with sqlite3.connect(Path(os.environ["AMC_HOME"]) / "amc.db") as db:
+            db.execute("CREATE TABLE sessions (id TEXT, vendor_session_id TEXT)")
+            db.execute("INSERT INTO sessions VALUES ('amc-chat-b', 'cli-b')")
+        with open(os.environ["ESTIMATES_LOG"], "a") as f:
+            f.write(json.dumps({"event": "start", "id": "b", "kind": "fix", "estimate": 4, "method": "rounds", "session": "amc-chat-b", "at": stamp(0)}) + "\n")
+            f.write(json.dumps({"event": "end", "id": "b", "at": stamp(50)}) + "\n")
+        self.assertEqual(estimates.completed(estimates.read())[-1]["actual"], 50.0)
+        with contextlib.redirect_stdout(io.StringIO()):
+            estimates.main(["repause"])
+            estimates.main(["repause"])
+        self.assertEqual(sum(1 for r in estimates.read() if r["event"] == "pause"), 1)
+        b = estimates.completed(estimates.read())[-1]
+        self.assertEqual((b["actual"], b["wall_min"], b["paused_min"], b["questions"]), (20.0, 50.0, 30.0, 1))
 
     def test_start_takes_the_session_of_the_run_it_belongs_to(self):
         with contextlib.redirect_stdout(io.StringIO()):

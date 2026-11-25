@@ -138,8 +138,11 @@ for each kind of repository: [references/backlog.md](references/backlog.md).
   start-to-end window and shows `"chat log"`; without a session or a log it shows
   `"account counter"`. The counter stays as the whole account's total and the fallback.
 - An in-chat item's clock pauses while a question waits on the owner: with a session, `end` reads
-  the chat's question-tool calls (`QUESTION_TOOLS`) from its debug log and leaves their time inside
-  the item's window out of `actual`; `wall_min` keeps the start-to-end time.
+  the chat's question-tool calls (`QUESTION_TOOLS`) from its VS Code debug log or its Copilot CLI
+  events log (an AMC chat id is looked up in AMC's database) and leaves their time inside the
+  item's window out of `actual`; `wall_min`, `paused_min` and `questions` keep the start-to-end
+  time, the time waited and how many questions waited. `repause` logs the waits an older item's
+  `end` missed.
 - Give `start` a credit estimate too, `--credits <n>`. `start` and `end` each read the account's
   credits-used figure (`gh api /copilot_internal/user`, undocumented) and `end` stores the
   difference as the item's credit actual (in-chat items only). A failed read never blocks a stamp; it marks the

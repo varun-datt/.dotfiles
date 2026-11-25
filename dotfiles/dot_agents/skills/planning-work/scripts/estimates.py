@@ -170,16 +170,50 @@ def chat_credits(session, since, until):
     return round(nano / 1e9, 2)
 
 
-QUESTION_TOOLS = ("vscode_askQuestions",)
+QUESTION_TOOLS = ("vscode_askQuestions", "ask_user")
 
 
-def chat_question_minutes(session, since, until):
-    """Minutes the chat's question-tool calls waited on the owner between two times, from its debug log, or None when there is no log."""
-    path = chat_log(session)
-    if path is None:
+def amc_engine_session(session):
+    """The Copilot session behind an AMC chat id, which item sessions inside AMC log as their session, or None."""
+    home = Path(os.environ.get("AMC_HOME") or Path.home() / "Library/Application Support/amc-stable")
+    try:
+        import sqlite3
+        with sqlite3.connect(f"file:{home / 'amc.db'}?mode=ro", uri=True) as db:
+            row = db.execute("SELECT vendor_session_id FROM sessions WHERE id = ?", (session,)).fetchone()
+    except Exception:
         return None
-    low, high = since.timestamp() * 1000, until.timestamp() * 1000
-    waited = 0
+    return row[0] if row and row[0] else None
+
+
+def cli_log(session):
+    root = Path(os.environ.get("ESTIMATES_CLI_SESSIONS") or Path.home() / ".copilot" / "session-state")
+    if (root / session / "events.jsonl").is_file():
+        return root / session / "events.jsonl"
+    engine = amc_engine_session(session)
+    return root / engine / "events.jsonl" if engine and (root / engine / "events.jsonl").is_file() else None
+
+
+def cli_question_spans(path):
+    """(start, end) in epoch ms of each question-tool call in a Copilot CLI session's events log (the CLI, and AMC, which runs it)."""
+    opened, spans = {}, []
+    with path.open(errors="replace") as f:
+        for line in f:
+            if '"tool.execution_' not in line:
+                continue
+            try:
+                row = json.loads(line)
+                data, at = row.get("data") or {}, parse_time(row["timestamp"]).timestamp() * 1000
+            except (ValueError, KeyError, TypeError, AttributeError):
+                continue
+            if row.get("type") == "tool.execution_start" and data.get("toolName") in QUESTION_TOOLS:
+                opened[data.get("toolCallId")] = at
+            elif row.get("type") == "tool.execution_complete" and data.get("toolCallId") in opened:
+                spans.append((opened.pop(data["toolCallId"]), at))
+    return spans
+
+
+def vscode_question_spans(path):
+    spans = []
     with path.open(errors="replace") as f:
         for line in f:
             if '"tool_call"' not in line:
@@ -189,15 +223,42 @@ def chat_question_minutes(session, since, until):
             except ValueError:
                 continue
             if row.get("type") == "tool_call" and row.get("name") in QUESTION_TOOLS and is_number(row.get("ts")) and is_number(row.get("dur")):
-                waited += max(0, min(high, row["ts"] + row["dur"]) - max(low, row["ts"]))
-    return waited / 60_000
+                spans.append((row["ts"], row["ts"] + row["dur"]))
+    return spans
+
+
+def question_waits(session, since, until):
+    """Minutes each question-tool call waited on the owner between two times, from the chat's VS Code debug log or its Copilot CLI events log, or None when there is neither."""
+    path = chat_log(session)
+    spans = vscode_question_spans(path) if path else (cli_question_spans(cli) if (cli := cli_log(session)) else None)
+    if spans is None:
+        return None
+    low, high = since.timestamp() * 1000, until.timestamp() * 1000
+    return [w / 60_000 for a, b in spans if (w := min(high, b) - max(low, a)) > 0]
 
 
 def end_paused(start, at):
     if not start.get("session"):
         return {}
-    paused = chat_question_minutes(start["session"], parse_time(start["at"]), at)
-    return {"paused_min": round(paused, 2)} if paused else {}
+    waits = question_waits(start["session"], parse_time(start["at"]), at) or []
+    asked = sum(1 for w in waits if w >= 1 / 60)
+    return {"paused_min": round(sum(waits), 2), "questions": asked} if round(sum(waits), 2) else {}
+
+
+def repause(records, at):
+    """Pause records for finished chat items whose end left out the time their questions waited."""
+    starts, fixed, added = {}, {r.get("for") for r in records if r.get("event") == "pause"}, []
+    for r in records:
+        if r["event"] == "start":
+            starts[r["id"]] = r
+        elif r["event"] == "end" and r["id"] in starts:
+            s = starts.pop(r["id"])
+            if is_number(r.get("paused_min")) or r["at"] in fixed or not s.get("session"):
+                continue
+            paused = end_paused(s, parse_time(r["at"]))
+            if paused:
+                added.append({"event": "pause", "id": r["id"], "for": r["at"]} | paused | {"at": at.isoformat()})
+    return added
 
 
 def end_credits(start, at=None):
@@ -218,7 +279,7 @@ def end_credits(start, at=None):
 
 
 def completed(records):
-    items, starts = [], {}
+    items, starts, ended = [], {}, {}
     for r in records:
         if r["event"] == "done":
             items.append(r)
@@ -230,8 +291,11 @@ def completed(records):
             paused = r["paused_min"] if is_number(r.get("paused_min")) else 0
             item = {k: v for k, v in s.items() if k != "credits_unknown"}
             item |= {"event": "done", "actual": round(max(0, minutes - paused), 1), "wall_min": round(minutes, 1), "started": s["at"], "at": r["at"]}
-            item |= {k: r[k] for k in ("credits_actual", "credits_unknown", "credits_source") if k in r}
+            item |= {k: r[k] for k in ("credits_actual", "credits_unknown", "credits_source", "paused_min", "questions") if k in r}
             items.append(item)
+            ended[(r["id"], r["at"])] = item
+        elif r["event"] == "pause" and (item := ended.get((r["id"], r.get("for")))) and "paused_min" not in item and is_number(r.get("paused_min")):
+            item |= {"actual": round(max(0, item["wall_min"] - r["paused_min"]), 1), "paused_min": r["paused_min"]} | ({"questions": r["questions"]} if "questions" in r else {})
         elif r["event"] == "drop":
             if starts.pop(r["id"], None) is None:
                 last = next((n for n in range(len(items) - 1, -1, -1) if items[n]["id"] == r["id"]), None)
@@ -763,6 +827,7 @@ def main(argv=None):
     p = sub.add_parser("drop", help="close an item another item covered, or one logged by mistake, so no history counts it")
     p.add_argument("--id", required=True)
     p.add_argument("--reason", required=True, help="for example: covered by <id>")
+    sub.add_parser("repause", help="log the question waits that finished chat items left out of their worked minutes")
     p = sub.add_parser("add", help="record a finished item whose actual is already known")
     p.add_argument("--id", required=True)
     p.add_argument("--kind", required=True)
@@ -838,8 +903,13 @@ def main(argv=None):
         if not done:
             print(f"no open start for {args.id}", file=sys.stderr)
             return 1
-        shown = ("id", "kind", "estimate", "actual", "wall_min", "credits_estimate", "credits_actual", "credits_source", "credits_unknown")
+        shown = ("id", "kind", "estimate", "actual", "wall_min", "paused_min", "questions", "credits_estimate", "credits_actual", "credits_source", "credits_unknown")
         print(json.dumps({k: done[-1][k] for k in shown if k in done[-1]}))
+    elif args.command == "repause":
+        added = repause(read(), now())
+        for record in added:
+            append(record)
+        print(json.dumps({"items": len(added), "paused_min": round(sum(r["paused_min"] for r in added), 1)}))
     elif args.command == "drop":
         append({"event": "drop", "id": args.id, "reason": args.reason, "at": now().isoformat()})
         print(json.dumps({"id": args.id, "dropped": args.reason}))
