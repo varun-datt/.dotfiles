@@ -6,8 +6,9 @@ import re
 
 ASK = re.compile(r"ask.?questions?|ask_?user", re.I)
 REASONS = ("hard to undo", "changes a lot for the owner", "changes the owner's process",
-           "needs the owner's judgement", "a fact about the owner's work")
+           "research says the owner's judgement is needed", "a fact about the owner's work")
 OPENING = re.compile(r"^\s*Ask now:\s*(?P<reason>[^.\n]+?)\s*\.\s*Kind:\s*(?P<kind>[^.\n]+)", re.I)
+UNPREDICTABLE = re.compile(r"\bNot predictable:[^\S\n]*\S+(?:[^\S\n]+\S+){3,}", re.I)
 BUILT = re.compile(r"\b(?:approve|accept|keep)\b[^.\n]{0,30}\bas (?:built|is)\b|\balready built\b", re.I)
 BATCH = re.compile(r"\bbatch \d+ of \d+\b", re.I)
 RECOMMENDED = re.compile(r"\brecommended\b", re.I)
@@ -53,6 +54,11 @@ def problems(questions):
                          "and list it in the final report as not approved, grouped by feature")
             continue
         reason, kind = sorted_as
+        if reason != "a fact about the owner's work" and not UNPREDICTABLE.search(q.get("message") or ""):
+            found.append(f"{name} has no 'Not predictable: <why>' line saying why the owner's answer cannot be predicted "
+                         "from the rulings, the instructions and the owner's past answers. Ask now needs both that and the "
+                         "reason; a choice whose answer can be predicted is Review later: decide it, build it, and list it "
+                         "in the final report as not approved")
         if reason != "a fact about the owner's work" and not TABLE.search(q.get("message") or ""):
             found.append(f"{name} has no table of what is being decided in its message")
         for option in q.get("options") or []:

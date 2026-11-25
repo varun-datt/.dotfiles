@@ -21,7 +21,8 @@ hook = load("pre_tool_use", "pre-tool-use.py")
 post = load("post_tool_use", "post-tool-use.py")
 
 TABLE = "\n\n| Choice | Effect |\n|---|---|\n| a | b |"
-GOOD = "Ask now: changes the owner's process. Kind: test rules." + TABLE
+WHY = "\nNot predictable: no ruling covers test rules yet."
+GOOD = "Ask now: changes the owner's process. Kind: test rules." + WHY + TABLE
 
 
 def question(message=GOOD, header="q1", options=None):
@@ -74,7 +75,14 @@ class QuestionRulesTest(unittest.TestCase):
         self.assertTrue(refused(ask(question("Which do you want?" + TABLE)), "Ask now"))
 
     def test_refuses_a_reason_outside_the_five(self):
-        self.assertTrue(refused(ask(question("Ask now: it seems useful. Kind: x." + TABLE)), "Ask now"))
+        self.assertTrue(refused(ask(question("Ask now: it seems useful. Kind: x." + WHY + TABLE)), "Ask now"))
+        self.assertTrue(refused(ask(question("Ask now: needs the owner's judgement. Kind: x." + WHY + TABLE)), "Ask now"))
+        self.assertEqual(ask(question("Ask now: research says the owner's judgement is needed. Kind: x." + WHY + TABLE)), {})
+
+    def test_refuses_a_question_without_a_reason_its_answer_cannot_be_predicted(self):
+        for message in ("Ask now: hard to undo. Kind: x." + TABLE, "Ask now: hard to undo. Kind: x.\nNot predictable: yes." + TABLE):
+            self.assertTrue(refused(ask(question(message)), "Not predictable"))
+        self.assertEqual(ask(question("Ask now: a fact about the owner's work. Kind: which repo.")), {})
 
     def test_refuses_approving_finished_work(self):
         options = [{"label": "1. Approve as built", "recommended": True}, {"label": "2. Change something"}]
