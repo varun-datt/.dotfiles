@@ -8,7 +8,10 @@ it, in `~/sandbox/personal/agent-mission-control/research/`: `2026-11-20-backlog
 ## Rules
 
 1. **One home per item.** Work to do lives in the repository's one backlog home (the table below);
-   a plan, an ideas file, a run log or a tech-debt list only points to it.
+   a plan, an ideas file, a run log or a tech-debt list only points to it. A chat working in its
+   own branch or worktree searches the default branch's backlog (`git grep <words> main --
+   backlog/`) before saying whether an item exists or recording a new one, since other chats
+   merge items after its copy was made.
 2. **Record an item only when it is worth the time and credits to investigate and work on**, with
    that reason in one clause. One below the bar is named once in the reply and not recorded; there
    is no someday list unless the owner keeps one.
