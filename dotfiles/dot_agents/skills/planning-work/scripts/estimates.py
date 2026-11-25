@@ -150,11 +150,12 @@ def chat_log(session):
 
 
 def chat_credits(session, since, until):
-    """Credits one VS Code chat spent between two times, from its own debug log, or None when there is no log."""
+    """Credits one chat spent between two times, from its own VS Code debug log or Copilot CLI events log, or None when there is neither."""
     path = chat_log(session)
-    if path is None:
-        return None
     low, high = since.timestamp() * 1000, until.timestamp() * 1000
+    if path is None:
+        cli = cli_log(session)
+        return cli_credits(cli, low, high) if cli else None
     nano = 0
     with path.open(errors="replace") as f:
         for line in f:
@@ -166,6 +167,23 @@ def chat_credits(session, since, until):
                 continue
             usage = (row.get("attrs") or {}).get("copilotUsageNanoAiu")
             if row.get("type") == "llm_request" and is_number(row.get("ts")) and low <= row["ts"] <= high and is_number(usage):
+                nano += usage
+    return round(nano / 1e9, 2)
+
+
+def cli_credits(path, low, high):
+    nano = 0
+    with path.open(errors="replace") as f:
+        for line in f:
+            if '"session.usage_record"' not in line:
+                continue
+            try:
+                row = json.loads(line)
+                at = parse_time(row["timestamp"]).timestamp() * 1000
+                usage = row["data"]["usage"]["copilotUsage"]["totalNanoAiu"]
+            except (ValueError, KeyError, TypeError, AttributeError):
+                continue
+            if row.get("type") == "session.usage_record" and low <= at <= high and is_number(usage):
                 nano += usage
     return round(nano / 1e9, 2)
 
@@ -185,8 +203,29 @@ def amc_engine_session(session):
     return row[0] if row and row[0] else None
 
 
+def cli_root():
+    return Path(os.environ.get("ESTIMATES_CLI_SESSIONS") or Path.home() / ".copilot" / "session-state")
+
+
+def hook_session(session):
+    """The id a Stop hook names for a chat given by either of its ids: an AMC chat id becomes its Copilot session."""
+    return amc_engine_session(session) or session
+
+
+def own_session():
+    """This shell's chat as its Stop hook names it: the Copilot CLI's own id (AMC runs the CLI), else AMC's chat id mapped to its Copilot session."""
+    if os.environ.get("COPILOT_AGENT_SESSION_ID"):
+        return os.environ["COPILOT_AGENT_SESSION_ID"]
+    amc = os.environ.get("AMC_SESSION_ID")
+    return hook_session(amc) if amc else None
+
+
+def has_chat_log(session):
+    return chat_log(session) is not None or (cli_root() / session / "events.jsonl").is_file()
+
+
 def cli_log(session):
-    root = Path(os.environ.get("ESTIMATES_CLI_SESSIONS") or Path.home() / ".copilot" / "session-state")
+    root = cli_root()
     if (root / session / "events.jsonl").is_file():
         return root / session / "events.jsonl"
     engine = amc_engine_session(session)
@@ -743,6 +782,24 @@ def unpicked(runs):
     return f"{len(runs)} runs are armed; pass --session with one of: {sessions}"
 
 
+def acting_session(given):
+    """The chat block and disarm act on: --session as its hook names it, else this shell's chat when it has a run, else None."""
+    if given:
+        return hook_session(given)
+    own = own_session()
+    return own if own and any(isinstance(r, dict) and r.get("session") == own for _, r in armed()[0]) else None
+
+
+def prune(at):
+    """Delete the runs whose stop time has passed; the guard ignores them, so they only pile up."""
+    for path, run in armed()[0]:
+        try:
+            if path != run_path() and parse_time(run["until"]) <= at:
+                path.unlink(missing_ok=True)
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+
+
 def load_run(session=None):
     choice, _ = pick(session)
     return choice[1] if choice else None
@@ -821,7 +878,7 @@ def main(argv=None):
     p.add_argument("--serves", default="", help="id of the planned feature this enabler makes possible or faster")
     p.add_argument("--run", default="")
     p.add_argument("--credits", type=float, default=None, help="estimated credits the item spends")
-    p.add_argument("--session", default=None, help="the chat's session id, so end takes the item's credits from that chat's own log; default the armed run's")
+    p.add_argument("--session", default=None, help="the chat's id (AMC's is mapped to its Copilot session), so end takes the item's credits from that chat's own log; default the armed run's, else this shell's chat")
     p = sub.add_parser("end", help="stamp the end of an item")
     p.add_argument("--id", required=True)
     p = sub.add_parser("drop", help="close an item another item covered, or one logged by mistake, so no history counts it")
@@ -869,15 +926,18 @@ def main(argv=None):
     p = sub.add_parser("arm", help="start the run guard: a Stop hook keeps the agent working until the stop time")
     p.add_argument("--run", required=True)
     p.add_argument("--until", required=True, help="stop time, HH:MM (its next occurrence) or ISO")
-    p.add_argument("--session", required=True, help="the chat's session id; other agent sessions (SDK, CLI) load the same hook and must not be held")
+    p.add_argument("--session", default=None, help="the chat's id, default this shell's chat (AMC's is mapped to its Copilot session); other agent sessions load the same hook and must not be held")
     p.add_argument("--plan", default=None, help="plan JSON; the guard lets the turn end once every item in it is done")
     p = sub.add_parser("block", help="a blocker stops every remaining item: let the turn end until the next start")
     p.add_argument("--reason", required=True)
-    p.add_argument("--session", default=None, help="the chat's session id; needed when several runs are armed")
+    p.add_argument("--session", default=None, help="the chat's id; default this shell's chat when it has a run")
     p = sub.add_parser("disarm", help="end the run guard at the wrap-up")
-    p.add_argument("--session", default=None, help="the chat's session id; needed when several runs are armed")
+    p.add_argument("--session", default=None, help="the chat's id; default this shell's chat when it has a run")
     sub.add_parser("guard", help="the Stop hook's check; reads the hook's JSON on stdin")
     args = parser.parse_args(argv)
+    if getattr(args, "session", None) is not None and not args.session.strip():
+        print("--session is empty: leave it out so the chat is found from the shell, or pass the chat's id", file=sys.stderr)
+        return 2
 
     if args.command == "start":
         if args.run and not args.kind.startswith("worker-"):
@@ -886,7 +946,7 @@ def main(argv=None):
                 print(f"{', '.join(busy)} is still open in run {args.run}: end or drop it before starting {args.id}", file=sys.stderr)
                 return 1
         credits = credits_fields("start")
-        session = args.session or next((r.get("session") for _, r in armed()[0] if isinstance(r, dict) and args.run and r.get("run") == args.run and r.get("session")), None)
+        session = (hook_session(args.session) if args.session else None) or next((r.get("session") for _, r in armed()[0] if isinstance(r, dict) and args.run and r.get("run") == args.run and r.get("session")), None) or own_session()
         record = {"event": "start", "id": args.id, "kind": args.kind, "estimate": args.estimate, "method": args.method, "serves": args.serves, "run": args.run, "credits_estimate": args.credits} | credits | ({"session": session} if session else {}) | git_place() | {"at": now().isoformat()}
         append(record)
         targets = [pr for pr in armed()[0] if isinstance(pr[1], dict) and pr[1].get("run") == args.run] if args.run else [c for c in [pick()[0]] if c]
@@ -982,25 +1042,35 @@ def main(argv=None):
         print(json.dumps(interest(checks, completed(records) + running(records, at), debt, args.days, at, judged), indent=2))
     elif args.command == "arm":
         at = now()
+        session = hook_session(args.session) if args.session else own_session()
+        if not session:
+            print("no chat id: this shell names no chat, so pass --session (in VS Code, the last folder of the chat's debug-log path)", file=sys.stderr)
+            return 2
+        if not has_chat_log(session):
+            print(f"no chat log for {session}: the Stop hook would never name it, so the guard would hold nothing; pass the chat's own id", file=sys.stderr)
+            return 2
         planned = [item["id"] for item in json.loads(Path(args.plan).read_text())] if args.plan else None
-        path = session_file(args.session)
-        save_run(path, {"run": args.run, "until": until_time(args.until, at).isoformat(), "session": args.session, "planned": planned, "armedAt": at.isoformat()})
+        prune(at)
+        path = session_file(session)
+        save_run(path, {"run": args.run, "until": until_time(args.until, at).isoformat(), "session": session, "planned": planned, "armedAt": at.isoformat()})
         legacy = next((r for p, r in armed()[0] if p == run_path()), None)
-        if isinstance(legacy, dict) and legacy.get("session") == args.session:
+        if isinstance(legacy, dict) and legacy.get("session") == session:
             run_path().unlink()
         print(json.dumps(json.loads(path.read_text())))
     elif args.command == "block":
-        choice, runs = pick(args.session)
+        session = acting_session(args.session)
+        choice, runs = pick(session)
         if not choice:
-            print(unpicked(runs if not args.session else []), file=sys.stderr)
-            return 1 if args.session or not runs else 2
+            print(unpicked(runs if not session else []), file=sys.stderr)
+            return 1 if session or not runs else 2
         path, run = choice
         save_run(path, {**run, "blocked": args.reason, "blockedAt": now().isoformat()})
     elif args.command == "disarm":
-        choice, runs = pick(args.session)
+        session = acting_session(args.session)
+        choice, runs = pick(session)
         if choice:
             choice[0].unlink(missing_ok=True)
-        elif runs and not args.session:
+        elif runs and not session:
             print(unpicked(runs), file=sys.stderr)
             return 2
     elif args.command == "guard":

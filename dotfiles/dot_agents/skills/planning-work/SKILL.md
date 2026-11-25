@@ -89,12 +89,14 @@ for each kind of repository: [references/backlog.md](references/backlog.md).
    finished-item counts, days with none included, and prints the days to finish at P50, P85 and
    P95, since a forecast that skips zero days runs early. Give both forecasts when
    they differ. Imported worker rounds count only when their kind is named.
-6. Arm the run guard: `estimates.py arm --run <run> --until <stop time HH:MM> --session <chat id>
-   --plan plan.json`. While it is armed, a Stop hook (`~/.copilot/hooks/run-guard.json`) refuses to
-   let that chat's turn end before the stop time while a planned item has no `end`. The chat id in
-   VS Code is the last folder of the session's debug-log path. Other agent sessions (SDK and CLI
-   runs) load the same hook, so the guard holds only the chat named by `--session` (2026-10-26:
-   unscoped, it held an SDK spike's autopilot session). Each chat's run is its own file,
+6. Arm the run guard: `estimates.py arm --run <run> --until <stop time HH:MM> --plan plan.json`.
+   While it is armed, a Stop hook (`~/.copilot/hooks/run-guard.json`) refuses to let that chat's
+   turn end before the stop time while a planned item has no `end`. The script finds the chat
+   from the shell (the Copilot CLI's chat id, which AMC's Copilot chats also carry) and maps an
+   AMC chat id to its Copilot session, the id the hook names; it refuses an empty id or one with
+   no chat log. Pass `--session` only in VS Code, where the shell names no chat: the last folder
+   of the chat's debug-log path. Other agent sessions (SDK and CLI runs) load the same hook, so
+   the guard holds only that chat. Arming deletes runs whose stop time has passed. Each chat's run is its own file,
    `~/.agents/state/active-runs/<chat id>.json`, so two chats can each run a guard at once; an
    older single `active-run.json` is still honoured until it is disarmed. Each check is logged to
    `~/.agents/state/run-guard.log`. Write the plan, the stop time and the
@@ -133,9 +135,9 @@ for each kind of repository: [references/backlog.md](references/backlog.md).
   the id its launcher logs as the round name (`<item>`, `<item>-fixN`, `<item>-review`).
 - Per-item credits for workers come from the worker's own log (`mine.py`), not the account
   counter: the counter's delta double counts when workers overlap and includes the owner's other
-  chats. Imported items carry `credits_source: "log"`. An in-chat item started with `--session`
-  (or under a run armed with one) takes its credits from that VS Code chat's own debug log for its
-  start-to-end window and shows `"chat log"`; without a session or a log it shows
+  chats. Imported items carry `credits_source: "log"`. An in-chat item (its chat found as `arm`
+  finds it, or under an armed run) takes its credits from that chat's own VS Code debug log or
+  Copilot CLI events log for its start-to-end window and shows `"chat log"`; without a chat or a log it shows
   `"account counter"`. The counter stays as the whole account's total and the fallback.
 - An in-chat item's clock pauses while a question waits on the owner: with a session, `end` reads
   the chat's question-tool calls (`QUESTION_TOOLS`) from its VS Code debug log or its Copilot CLI
@@ -169,7 +171,7 @@ for each kind of repository: [references/backlog.md](references/backlog.md).
   research decide it, say so in the commit and the plan, and keep it for the owner's review.
 - When an item blocks on a decision, write the question down and take the next item. A question
   that blocks nothing never ends a turn: it goes in the session memory for the final report. Only
-  when something blocks every remaining item, `estimates.py block --session <chat id> --reason "<what,
+  when something blocks every remaining item, `estimates.py block --reason "<what,
   why>"` lets the turn end; the next `start --run <run>` re-arms the guard.
 - A turn that starts without the plan in view reads the session memory before anything else: on
   2026-10-26 a turn begun by a terminal notification lost the plan and ended on a question about
@@ -192,7 +194,7 @@ for each kind of repository: [references/backlog.md](references/backlog.md).
 
 ## After
 
-- `estimates.py disarm --session <chat id>` first, so the wrap-up's final message can end the turn.
+- `estimates.py disarm` first, so the wrap-up's final message can end the turn.
 - `estimates.py report --run <run>`: estimate against actual, how many came within 25%, minutes by
   kind, and features with their enablers as one share: the mix that came out. Its `credits`
   part lists each item's minutes and credits, estimate beside actual, and the run's totals. The

@@ -65,8 +65,22 @@ class Isolated(unittest.TestCase):
         os.environ["ESTIMATES_DEBUG_ROOTS"] = str(Path(self.dir.name) / "workspaceStorage")
         os.environ["ESTIMATES_CLI_SESSIONS"] = str(Path(self.dir.name) / "session-state")
         os.environ["AMC_HOME"] = str(Path(self.dir.name) / "amc")
+        os.environ.pop("COPILOT_AGENT_SESSION_ID", None)
+        os.environ.pop("AMC_SESSION_ID", None)
         os.environ["FAKE_GH_MODE"] = "used"
         Path(os.environ["FAKE_GH_CALLS"]).unlink(missing_ok=True)
+
+    def cli_chat(self, session, rows=()):
+        folder = Path(os.environ["ESTIMATES_CLI_SESSIONS"]) / session
+        folder.mkdir(parents=True, exist_ok=True)
+        with (folder / "events.jsonl").open("a") as f:
+            f.writelines(json.dumps(r) + "\n" for r in rows)
+
+    def amc_chat(self, amc_id, copilot_id):
+        Path(os.environ["AMC_HOME"]).mkdir(exist_ok=True)
+        with sqlite3.connect(Path(os.environ["AMC_HOME"]) / "amc.db") as db:
+            db.execute("CREATE TABLE IF NOT EXISTS sessions (id TEXT, vendor_session_id TEXT)")
+            db.execute("INSERT INTO sessions VALUES (?, ?)", (amc_id, copilot_id))
 
     def tearDown(self):
         self.dir.cleanup()
@@ -215,7 +229,30 @@ class CreditsTest(Isolated):
         b = estimates.completed(estimates.read())[-1]
         self.assertEqual((b["actual"], b["wall_min"], b["paused_min"], b["questions"]), (20.0, 50.0, 30.0, 1))
 
+    def test_a_cli_chat_items_credits_come_from_its_own_events_log_in_its_window_only(self):
+        t0 = datetime(2026, 11, 25, 8, 0, tzinfo=timezone.utc)
+        usage = lambda minutes, nano: {"type": "session.usage_record", "timestamp": (t0 + timedelta(minutes=minutes)).isoformat().replace("+00:00", "Z"), "data": {"usage": {"copilotUsage": {"totalNanoAiu": nano}}}}
+        self.cli_chat("cli-c", [usage(-1, 9e9), usage(2, 1.5e9), usage(5, 2.25e9), usage(11, 9e9), {"type": "tool.execution_start", "timestamp": "2026-11-25T08:03:00Z", "data": {"totalNanoAiu": 9e9}}])
+        with contextlib.redirect_stdout(io.StringIO()):
+            with mock.patch.object(estimates, "now", return_value=t0):
+                estimates.main(["start", "--id", "c", "--kind", "fix", "--estimate", "4", "--method", "rounds", "--session", "cli-c"])
+            with mock.patch.object(estimates, "now", return_value=t0 + timedelta(minutes=10)):
+                estimates.main(["end", "--id", "c"])
+        [item] = estimates.completed(estimates.read())
+        self.assertEqual((item["credits_actual"], item["credits_source"]), (3.75, "chat log"))
+
+    def test_start_records_an_amc_chat_by_its_copilot_session_and_defaults_to_this_shells_chat(self):
+        self.amc_chat("amc-chat-d", "cli-d")
+        with contextlib.redirect_stdout(io.StringIO()):
+            estimates.main(["start", "--id", "d", "--kind", "fix", "--estimate", "4", "--method", "rounds", "--session", "amc-chat-d"])
+            estimates.main(["end", "--id", "d"])
+            os.environ["COPILOT_AGENT_SESSION_ID"] = "cli-e"
+            estimates.main(["start", "--id", "e", "--kind", "fix", "--estimate", "4", "--method", "rounds"])
+        starts = [r for r in estimates.read() if r["event"] == "start"]
+        self.assertEqual([r.get("session") for r in starts], ["cli-d", "cli-e"])
+
     def test_start_takes_the_session_of_the_run_it_belongs_to(self):
+        self.cli_chat("chat-b")
         with contextlib.redirect_stdout(io.StringIO()):
             estimates.main(["arm", "--run", "r1", "--until", "23:59", "--session", "chat-b"])
             estimates.main(["start", "--id", "x", "--kind", "fix", "--estimate", "4", "--method", "rounds", "--run", "r1"])
@@ -704,6 +741,7 @@ class RunGuardTest(Isolated):
         self.assertEqual(estimates.until_time("23:30", late), datetime(2026, 10, 25, 23, 30, tzinfo=timezone.utc))
 
     def test_command_line_arms_blocks_restarts_and_disarms(self):
+        self.cli_chat("chat-1")
         plan = Path(self.dir.name) / "plan.json"
         plan.write_text(json.dumps([{"id": "a"}, {"id": "b"}]))
         estimates.main(["arm", "--run", "night", "--until", (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(), "--session", "chat-1", "--plan", str(plan)])
@@ -724,6 +762,7 @@ class RunGuardTest(Isolated):
         self.assertIn("Run guard: not checked", output["systemMessage"])
 
     def arm(self, session, run="night"):
+        self.cli_chat(session)
         plan = Path(self.dir.name) / "plan.json"
         plan.write_text(json.dumps([{"id": "a"}, {"id": "b"}]))
         until = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
@@ -776,6 +815,43 @@ class RunGuardTest(Isolated):
         self.assertFalse(Path(os.environ["ESTIMATES_RUN"]).exists())
         self.assertTrue(estimates.session_file("chat-1").exists())
         self.assertIn("Run night", self.reason("chat-1"))
+
+    def test_arm_refuses_an_empty_id_an_id_no_hook_names_and_a_shell_with_no_chat(self):
+        until = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(estimates.main(["arm", "--run", "r", "--until", until, "--session", ""]), 2)
+            self.assertEqual(estimates.main(["arm", "--run", "r", "--until", until, "--session", "no-such-chat"]), 2)
+            self.assertEqual(estimates.main(["arm", "--run", "r", "--until", until]), 2)
+            self.assertEqual(estimates.main(["start", "--id", "x", "--kind", "fix", "--estimate", "4", "--method", "history", "--session", " "]), 2)
+        self.assertIn("--session is empty", err.getvalue())
+        self.assertIn("no chat log for no-such-chat", err.getvalue())
+        self.assertIn("no chat id", err.getvalue())
+        self.assertEqual(estimates.armed(), ([], []))
+        self.assertEqual(estimates.read(), [])
+
+    def test_an_amc_chat_id_or_this_shells_chat_arms_the_id_its_stop_hook_names(self):
+        self.cli_chat("cli-7")
+        self.amc_chat("amc-7", "cli-7")
+        self.arm("amc-7")
+        self.assertIn("Run night", self.reason("cli-7"))
+        self.assertFalse(estimates.session_file("amc-7").exists())
+        os.environ["COPILOT_AGENT_SESSION_ID"] = "cli-8"
+        self.cli_chat("cli-8")
+        until = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+        with contextlib.redirect_stdout(io.StringIO()):
+            estimates.main(["arm", "--run", "day", "--until", until])
+        self.assertIn("Run day", self.reason("cli-8"))
+        estimates.main(["disarm"])
+        self.assertIsNone(self.reason("cli-8"))
+        self.assertIn("Run night", self.reason("cli-7"))
+
+    def test_arming_deletes_runs_whose_stop_time_has_passed(self):
+        self.arm("chat-1")
+        past = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat()
+        estimates.save_run(estimates.session_file("old"), {"run": "gone", "until": past, "session": "old"})
+        estimates.save_run(estimates.session_file("blocked-old"), {"run": "gone", "until": past, "session": "blocked-old", "blocked": "x"})
+        self.arm("chat-2")
+        self.assertEqual(sorted(p.name for p, _ in estimates.armed()[0]), ["chat-1.json", "chat-2.json"])
 
     def test_another_chats_broken_file_never_frees_this_chat(self):
         self.arm("chat-1")
