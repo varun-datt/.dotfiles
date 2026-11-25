@@ -43,6 +43,25 @@ Cost of delay = value x urgency x confidence (Reinertsen's CD3; SAFe's WSJF uses
 - No kind of work gets a share of time: the scores alone fill a plan, enablers first. The mix of
   kinds is reported after a run ([work-mix.md](work-mix.md)), never planned.
 
+### Cross-cutting work: a rule early, a sweep late
+
+Work that touches every view or every file of a kind (numbers shown, polish, accessibility,
+security, first-run, docs, retention) is placed in two parts:
+
+1. **A rule early.** When the need is known, write its rule where builders read it (a pattern
+   doc, a standing rule) and a check when one can test it, in the same commit; it is an enabler
+   for every later piece of work, so it goes before the milestones that add the views.
+2. **The known cases now,** while they are few and their views settled.
+3. **A sweep late.** One pass over every view runs once, after the last milestone that adds the
+   views it covers; an earlier pass goes stale as new views arrive.
+4. **Measure after real use.** Record from day one, since what was not recorded cannot be
+   recovered; judge and tune from at least a week of the real workload.
+5. **Retention with the writer.** Whatever writes a file states how long it is kept, and the
+   system removes it after that time; anything that cannot be rebuilt is removed only after
+   asking the owner.
+6. **Each "after X" is a recorded wait** (an item's dependency), never only a note, so a
+   milestone review shows it when X closes.
+
 ## 4. Debt and flaky tests
 
 A debt item's cost of delay is its interest, in agent-minute equivalents a week:
