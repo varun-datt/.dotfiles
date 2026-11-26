@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# postToolUse hook: logs, for each answered question to the owner, its kind and whether the owner took the recommendation.
+# postToolUse hook: logs, for each answered question to the owner, its kind and whether the owner took the recommendation,
+# and runs the AFTER checks on what a terminal command left on disk, passing their notes to the agent.
 import importlib.util
 import json
 import os
@@ -7,10 +8,22 @@ import re
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import check_runs  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location("question_rules", os.path.join(HERE, "question-rules.py"))
-rules = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(rules)
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), os.path.join(HERE, f"{name}.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+rules = load("question-rules")
+# Checks that judge what a terminal command left on disk, since a shell write never passes the preToolUse write checks.
+AFTER = ("knowledge-home",)
 
 
 def find_answers(value):
@@ -105,9 +118,28 @@ def rows(event):
     return out
 
 
+def after_notes(event):
+    notes = []
+    for name in AFTER:
+        try:
+            note = load(name).after(event)
+        except Exception as error:  # noqa: BLE001 - recorded, then the other checks run
+            check_runs.record(name + "-after", "error", error=str(error)[:200])
+            continue
+        if note:
+            check_runs.record(name + "-after", "logged")
+            notes.append(note)
+    return "\n\n".join(notes)
+
+
 def main():
     try:
-        found = rows(json.load(sys.stdin))
+        event = json.load(sys.stdin)
+    except Exception:
+        sys.stdout.write("{}")
+        return
+    try:
+        found = rows(event)
         if found:
             path = rules.log_path()
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -116,7 +148,10 @@ def main():
                     f.write(json.dumps(row) + "\n")
     except Exception:
         pass
-    sys.stdout.write("{}")
+    note = after_notes(event)
+    out = {"additionalContext": note, "hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": note}} \
+        if note else {}
+    sys.stdout.write(json.dumps(out))
 
 
 if __name__ == "__main__":

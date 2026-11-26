@@ -55,6 +55,11 @@ class PreToolUseTest(unittest.TestCase):
         self.assertEqual(out.get("permissionDecision"), "deny")
         self.assertIn("Gated step", out["permissionDecisionReason"])
 
+    def test_refuses_skipping_git_checks(self):
+        out = terminal("git commit --no-verify -m x")
+        self.assertEqual(out.get("permissionDecision"), "deny")
+        self.assertIn("Skipping checks", out["permissionDecisionReason"])
+
     def test_rewrites_npx_so_it_cannot_install(self):
         out = terminal("npx tsc --noEmit")
         self.assertEqual(out["hookSpecificOutput"]["updatedInput"]["command"], "env npm_config_yes=false npx tsc --noEmit")
