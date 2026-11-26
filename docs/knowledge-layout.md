@@ -17,9 +17,15 @@ Each repository says which family it is in one line of its `AGENTS.md`: `Layout:
 | What is true now | `20-areas/` (responsibilities), `30-resources/` (topics) | `docs/` |
 | Why it is like this | dated `type: decision` notes in the area or project | `docs/decisions/NNNN-slug.md` |
 | What happened | dated `type: event` notes in the area or project | git history; a `docs/` page only if needed |
-| Open questions, research | `10-projects/<topic>/`; `00-inbox/research-<topic>/` until it has a project | `research/` |
+| Open questions, research | `10-projects/<topic>/`; `00-inbox/research-<topic>/` until it has a project | `research/`, unless a knowledge base covers it |
 | Finished work | `40-archive/` | git history |
 | Not sorted yet | `00-inbox/` | the plan or issue tracker |
+
+## Tied knowledge bases
+
+A knowledge base lists the folders it covers in its `.amc/covers.json`; AMC and `knowledge_home.py tie` (distill skill) read it the same way, tracing a worktree to its main checkout and taking the longest listed folder, and a folder two knowledge bases list is tied to neither. In a covered code repository, learnings, gotchas, research and notes go to the tied knowledge base; a record stays in the repository only if every reader of the repository may see it and something the repository runs reads or cites it, a code change there could make it false, or anyone working there would act wrongly without it (owner, 2026-11-24; research: the wiki's `00-inbox/research-knowledge-base-ties/2026-11-24-r2-repo-versus-knowledge-base.md`). This comes before the table above.
+
+Two checks enforce it, both from `knowledge_home.py`: the agent pre-tool-use hook refuses an agent's write, and a global git pre-commit hook (`hook.knowledge-home` in the git config, beside each repository's own hooks) refuses a commit. Each refuses a new file under `research/`, `notes/` or `.scratch/`, a new dated note outside a decisions folder, a new gotchas or learnings file, and a line added to a gotchas file that names no file in the repository. Only the owner bypasses the commit check, with `git -c hook.knowledge-home.enabled=false commit`. Known gaps: Apple's `/usr/bin/git` ignores config-based hooks, Cursor's agent writes reach only the commit check, and a file written from a terminal is caught only at commit.
 
 ## Research in a knowledge repository
 
@@ -58,4 +64,4 @@ The wiki is the one place where I get at least a high-level view of everything i
 - My personal `AGENTS.md` carries a short routing table: which kind of knowledge goes where, and the rule to read a repository's `Layout:` line first.
 - Each repository's `AGENTS.md` has its `Layout:` line and links its own homes.
 - The `distill` skill applies the layout when a session ends ([references/layout.md](../dotfiles/dot_agents/skills/distill/references/layout.md)).
-- A pre-commit check in this repository blocks secrets and employer identifiers. Agent hooks wait until use shows a need.
+- A pre-commit check in this repository blocks secrets and employer identifiers. The agent hooks and the global git hook enforce tied knowledge bases (above).

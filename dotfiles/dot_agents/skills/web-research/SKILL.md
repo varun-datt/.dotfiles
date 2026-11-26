@@ -90,8 +90,10 @@ Both outputs:
 Chat answer: the reply holds it; write `research_<topic>/research_report.md` only when the user
 asks for a report file.
 
-Note: one Markdown file named `YYYY-MM-DD-<topic>.md`, where the repository keeps research (the
-home its `AGENTS.md` names, else its existing research folder, else `research/`); say which.
+Note: one Markdown file named `YYYY-MM-DD-<topic>.md`, in the knowledge base tied to the folder
+when `python3 ~/.agents/skills/distill/scripts/knowledge_home.py tie` names one (its research home,
+by its `AGENTS.md`), else where the repository keeps research (the home its `AGENTS.md` names, else
+its existing research folder, else `research/`); say which.
 Return the note's path and a summary of three lines at most. The caller checks the note against
 its question and the owner rules on it; there are no critique or fix rounds.
 

@@ -19,6 +19,8 @@ Decisions and events live in the area or project they concern; repository-wide o
 
 ## Standalone repository (`Layout: standalone`)
 
+When a knowledge base covers the repository's folder (SKILL.md step 1), research goes to that knowledge base and `docs/gotchas.md` takes only lines that name a file in the repository.
+
 | Path | Holds | Kind |
 | --- | --- | --- |
 | `AGENTS.md`, `.agents/skills/` | always-on rules; procedures | rule, procedure |

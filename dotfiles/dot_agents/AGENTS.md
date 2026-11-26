@@ -59,7 +59,7 @@ Canonical file. `~/.copilot/copilot-instructions.md` is a symlink to this, which
 
 ## Where knowledge goes
 
-Read the repository's `Layout:` line in its `AGENTS.md` first; its own named homes win. Otherwise:
+A code repository in a folder a knowledge base covers (`python3 ~/.agents/skills/distill/scripts/knowledge_home.py tie` names it) keeps a record only if every reader of the repository may see it and something the repository runs reads or cites it, a code change there could make it false, or anyone working there would act wrongly without it. Learnings, gotchas, research and notes go to the tied knowledge base, by its own layout; this wins over the repository's named homes, and a hook refuses an agent's write and a commit of such a note in the repository. Otherwise read the repository's `Layout:` line in its `AGENTS.md` first; its own named homes win. Otherwise:
 
 | Kind | Knowledge repo (`Layout: knowledge (PARA)`) | Standalone repo (`Layout: standalone`) |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 ---
 name: distill
-description: Distills a source into lasting records, with a mode per source - a finished or paused agent session (the default, read from its full log on disk rather than the context window), a research, spike or scratch folder, or a document. Workspace knowledge goes into the repository's own homes (or a standard layout it creates), personal and generic knowledge goes to the user's wiki inbox, each item verified first; then it reports what it kept and dropped. Use when the user asks to distill, wrap up, archive or hand off a session, to save what a session learned, or to distil, mine or clean up a research folder or a document. Closing out and archiving a project, area or learning note is archive-closeout, which calls this skill. Replaces distill-session.
+description: Distills a source into lasting records, with a mode per source - a finished or paused agent session (the default, read from its full log on disk rather than the context window), a research, spike or scratch folder, or a document. Workspace knowledge goes into the knowledge base tied to the repository's folder, keeping in the repository only what its code needs, else into the repository's own homes (or a standard layout it creates), personal and generic knowledge goes to the user's wiki inbox, each item verified first; then it reports what it kept and dropped. Use when the user asks to distill, wrap up, archive or hand off a session, to save what a session learned, or to distil, mine or clean up a research folder or a document. Closing out and archiving a project, area or learning note is archive-closeout, which calls this skill. Replaces distill-session.
 ---
 
 # Distill
@@ -45,9 +45,10 @@ Copy this checklist into your reply and tick it as you go:
 
 Take the first that applies, per kind of record:
 
-1. **This repository's declared homes.** Read `AGENTS.md` (its `Layout:` line first; also `CLAUDE.md`, `.github/copilot-instructions.md`) and the README for where decisions, the plan or backlog, gotchas, reference and handoff notes go. Use them even when they differ from the standard layout; never open a second home for the same kind.
-2. **The parent knowledge repository.** If this repository sits inside another git working tree (`git -C .. rev-parse --show-toplevel`) whose `AGENTS.md` says `Layout: knowledge (PARA)` or whose root has `10-projects/` and `20-areas/`, write workspace items there, in the area or project for this repository.
-3. **The standard layout.** For a standalone repository, create only the folders this run needs, as described in [references/layout.md](references/layout.md), and link each from `AGENTS.md`.
+1. **The tied knowledge base.** Run `python3 ~/.agents/skills/distill/scripts/knowledge_home.py tie`. When it names a knowledge base, a workspace item stays in this repository only if every reader of the repository may see it and something the repository runs reads or cites it, a code change here could make it false, or anyone working here would act wrongly without it. Everything else, research, gotchas and lessons included, goes to that knowledge base, in the project or area for this repository, by its `AGENTS.md`; this wins over the repository's declared homes. A hook refuses a new research, notes or dated file, a new gotchas file, and a gotchas line that names no file in the repository, at an agent's write and at commit.
+2. **This repository's declared homes.** Read `AGENTS.md` (its `Layout:` line first; also `CLAUDE.md`, `.github/copilot-instructions.md`) and the README for where decisions, the plan or backlog, gotchas, reference and handoff notes go. Use them even when they differ from the standard layout; never open a second home for the same kind.
+3. **The parent knowledge repository.** If this repository sits inside another git working tree (`git -C .. rev-parse --show-toplevel`) whose `AGENTS.md` says `Layout: knowledge (PARA)` or whose root has `10-projects/` and `20-areas/`, write workspace items there, in the area or project for this repository.
+4. **The standard layout.** For a standalone repository, create only the folders this run needs, as described in [references/layout.md](references/layout.md), and link each from `AGENTS.md`.
 
 ## 2. Gather candidates from all of it
 

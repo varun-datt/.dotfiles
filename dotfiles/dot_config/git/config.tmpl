@@ -135,6 +135,11 @@
   defaultBranch = main
   templateDir = {{ $configHome }}/git/template
 
+# Refuses research, notes and gotchas in a code repository a knowledge base covers; runs beside each repository's own hooks.
+[hook "knowledge-home"]
+  event = pre-commit
+  command = python3 -B {{ .chezmoi.homeDir }}/.agents/skills/distill/scripts/knowledge_home.py check-staged
+
 [column]
   ui = auto
 

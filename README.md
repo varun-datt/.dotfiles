@@ -115,6 +115,10 @@ A tag moved upstream makes any fetch carrying a `refs/tags/*` refspec exit 1, wh
 - Setting `remote.origin.fetch = +refs/tags/*:refs/tags/*` globally instead would break `git clone`.
 - No setting forces tag updates (there is no `fetch.force`), and git ignores an alias that would hide `pull` or `fetch`; only `--force` or a `+` refspec does.
 
+### Knowledge-home check (a config-based hook)
+
+`hook.knowledge-home` in the git config runs a pre-commit check in every repository, beside its own `.git/hooks` or `core.hooksPath` hook, unlike the template hook above. Git runs config-based hooks in recent releases (verified with Homebrew git 2.56.1; Apple's `/usr/bin/git` 2.50.1 ignores them). It refuses a commit that adds research, notes or gotchas to a code repository a knowledge base covers ([docs/knowledge-layout.md](docs/knowledge-layout.md#tied-knowledge-bases)). The command runs `python3 -B <path>` with no `;`, since `;` starts a comment in git config. A crash in the check warns and lets the commit through. Bypass for one commit: `git -c hook.knowledge-home.enabled=false commit ...`; the agent hook refuses that command from an agent.
+
 ## Tooling
 
 - [chezmoi](https://www.chezmoi.io/) — dotfiles manager
