@@ -31,6 +31,18 @@ Two checks enforce it, both from `knowledge_home.py`: the agent pre-tool-use hoo
 
 Research is the project it serves, in `10-projects/`. Until it has one it waits in `00-inbox/research-<topic>/`. When it is finished it moves to `40-archive/`. A repository that keeps answered questions on purpose (as a record of what was asked) keeps them in the archive rather than deleting them.
 
+## A product with a plan
+
+A product that outlives one release (an application, a service) is an area with one project per release or separate effort, so the plan of each finite outcome can close while the product goes on:
+
+- **The area**, `20-areas/<context>/<product>/`, holds what outlives a release: the summary, standing rules, gotchas, design pages and the decisions later releases still follow.
+- **Each release or separate effort is a project**, `10-projects/<product>-<name>/`, whose main note has `goal`, `due`, `repository:` (the code it builds, when there is one) and `area:` (the area folder). Its plan (`backlog/`, in Backlog.md's format, which AMC reads and writes), its research and the decisions only it needs live in it.
+- **One item code per product**, shared by all its projects and never reused, the archive included, so an item keeps its name when it moves.
+- **More work for the same release is a milestone in its plan**, never a plan inside the project's folder, which AMC does not read.
+- **Closing a project:** each unfinished item moves to the next project's plan with its code, or is archived in Backlog.md; what later releases still follow moves to the area; then the folder moves to `40-archive/`.
+
+The validator's `plans` rule enforces the shape where a knowledge base switches it on: a nested plan, an `area:` line with no area, an open item in an archived plan and a code two projects of one product share are errors.
+
 ## Dated history: typed notes, not a timeline folder
 
 In a knowledge repository, a decision or event is a note named `YYYY-MM-DD-slug.md` inside the area or project it concerns, with `type: decision` or `type: event` in its front matter. Decisions and events that concern the whole repository go in an area for the repository itself, together with its `gotchas.md` (one line per wrong answer: date, wrong answer, right rule, what now prevents it).

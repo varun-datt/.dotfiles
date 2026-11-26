@@ -172,6 +172,44 @@ def git_ignored(root: Path, paths: list[Path]) -> set[Path]:
     return {Path(item) for item in result.stdout.split("\0") if item}
 
 
+PLAN_ITEM_RE = re.compile(r"^([a-z][a-z0-9]*-\d+(?:\.\d+)*) - .*\.md$", re.IGNORECASE)
+PLAN_ITEM_FOLDERS = ("tasks", "completed", "drafts", "archive/tasks", "archive/drafts")
+
+
+def link_text(value: Any) -> str | None:
+    """A front-matter value that may be a wikilink, which reads as a nested list when unquoted, as plain text."""
+    while isinstance(value, list):
+        value = value[0] if value else None
+    return None if value is None else str(value).strip().removeprefix("[[").removesuffix("]]").strip()
+
+
+def plan_main_note(folder: Path) -> Path | None:
+    """A folder's main note: README.md, index.md or a note named after the folder, as AMC reads it."""
+    for name in ("README.md", "index.md", f"{folder.name}.md"):
+        if (folder / name).is_file():
+            return folder / name
+    return None
+
+
+def plan_items(plan: Path, folders: Iterable[str], *, with_status: bool = False) -> list[tuple[str, str]]:
+    """Each item's code, in lower case, and its status, from a Backlog.md plan's item files."""
+    items: list[tuple[str, str]] = []
+    for folder in folders:
+        directory = plan / folder
+        if not directory.is_dir():
+            continue
+        for path in sorted(directory.iterdir()):
+            match = PLAN_ITEM_RE.match(path.name)
+            if not match:
+                continue
+            status = ""
+            if with_status:
+                fm, _, _, _ = parse_frontmatter(path.read_text(encoding="utf-8"))
+                status = str(fm.get("status") or "")
+            items.append((match.group(1).lower(), status))
+    return items
+
+
 def load_rules(path: Path) -> dict[str, Any]:
     rules = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(rules, dict):
@@ -255,6 +293,7 @@ class VaultValidator:
         self._validate_plugins()
         self._validate_operator_docs()
         self._validate_tend_state()
+        self._validate_plans()
         self._validate_baseline_usage()
         return sorted(
             self.findings,
@@ -572,6 +611,98 @@ class VaultValidator:
 
         ranked = sorted((rank(path), path) for path in matches)
         return len(ranked) == 1 or ranked[-1][0] != ranked[-2][0]
+
+    def _validate_plans(self) -> None:
+        """Backlog.md plans in project folders: one plan per project folder, an area line that resolves,
+        nothing left open in an archived plan, and one item count per product."""
+        settings = self.rules.get("plans")
+        if not settings:
+            return
+        projects = self.root / settings.get("projects", "10-projects")
+        archive = self.root / settings.get("archive", "40-archive")
+        open_plans: list[Path] = []
+        archived: list[Path] = []
+        for base, bucket in ((projects, open_plans), (archive, archived)):
+            if not base.exists():
+                continue
+            for config in sorted(base.rglob("backlog/config.yml")):
+                plan = config.parent
+                if plan.parent.parent == base:
+                    bucket.append(plan)
+                elif base == projects:
+                    self.add(
+                        "error",
+                        "NESTED_PLAN",
+                        self._relative(config),
+                        f"a plan inside another project's folder is not read by AMC: move {self._relative(plan.parent)} "
+                        f"to its own folder in {self._relative(projects)}, or make its work a milestone in that project's plan",
+                    )
+        keys: dict[Path, str] = {}
+        for plan in [*open_plans, *archived]:
+            main = plan_main_note(plan.parent)
+            if main is None:
+                continue
+            fm, lines, _, _ = parse_frontmatter(main.read_text(encoding="utf-8"))
+            area = link_text(fm.get("area"))
+            if meaningful(area) and not self._area_resolves(str(area)):
+                self.add(
+                    "error",
+                    "PROJECT_AREA",
+                    self._relative(main),
+                    f"area {area} has no main note (README.md, index.md or a note named after its folder) in this repository",
+                    lines.get("area"),
+                )
+            repository = link_text(fm.get("repository"))
+            if meaningful(repository) and str(repository).strip().lower() != "none":
+                keys[plan] = "repository:" + PurePosixPath(str(repository).strip().rstrip("/")).name.lower()
+            elif meaningful(area):
+                keys[plan] = "area:" + str(area).rstrip("/").lower()
+        for plan in archived:
+            still = [code.upper() for code, status in plan_items(plan, ("tasks",), with_status=True) if status.lower() != "done"]
+            if still:
+                shown = ", ".join(still[:3]) + (f" and {len(still) - 3} more" if len(still) > 3 else "")
+                self.add(
+                    "error",
+                    "ARCHIVED_OPEN_ITEMS",
+                    self._relative(plan / "config.yml"),
+                    f"{shown} {'is' if len(still) == 1 else 'are'} still open in an archived plan: move each to the next "
+                    "project's plan with its code, or archive it in Backlog.md, before the project is archived",
+                )
+        by_product: dict[str, list[Path]] = {}
+        for plan, key in keys.items():
+            by_product.setdefault(key, []).append(plan)
+        for plans in by_product.values():
+            if len(plans) < 2:
+                continue
+            holders: dict[str, list[Path]] = {}
+            for plan in plans:
+                for code in {code for code, _ in plan_items(plan, PLAN_ITEM_FOLDERS)}:
+                    holders.setdefault(code, []).append(plan)
+            for plan in plans:
+                shared = sorted(
+                    (code for code, held in holders.items() if plan in held and len(held) > 1),
+                    key=lambda code: [int(p) if p.isdigit() else p for p in re.split(r"[-.]", code)],
+                )
+                if not shared:
+                    continue
+                others = sorted({self._relative(p.parent) for code in shared for p in holders[code] if p != plan})
+                shown = ", ".join(code.upper() for code in shared[:3]) + (f" and {len(shared) - 3} more" if len(shared) > 3 else "")
+                self.add(
+                    "error",
+                    "REPEATED_ITEM_CODE",
+                    self._relative(plan / "config.yml"),
+                    f"{shown} {'is' if len(shared) == 1 else 'are'} also in {' and '.join(others)}: a product's projects share one "
+                    "count, so give one of each pair the product's next free number",
+                )
+
+    def _area_resolves(self, value: str) -> bool:
+        target = value.strip().removeprefix("[[").removesuffix("]]").rstrip("/")
+        folder = (self.root / target).resolve()
+        try:
+            folder.relative_to(self.root)
+        except ValueError:
+            return False
+        return plan_main_note(folder) is not None
 
     def _validate_summaries(self) -> None:
         settings = self.rules.get("summaries")

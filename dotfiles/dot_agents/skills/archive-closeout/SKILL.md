@@ -33,7 +33,7 @@ Do not treat every paragraph as reusable. Preserve transient planning and detail
 Return one bounded closeout plan:
 
 1. **Closeout state** — target, state, outcome, effective date, and unresolved ambiguity.
-2. **Task disposition** — move, cancel, retain as unresolved history, or remove a completed one-off whose completion is recorded. Never silently mark work complete.
+2. **Task disposition** — move, cancel, retain as unresolved history, or remove a completed one-off whose completion is recorded. Never silently mark work complete. A project with a plan (`backlog/`) lists each item not Done: move it to the product's next project with its code, or archive it in the plan, since the validator's `plans` rule refuses an archived plan holding an open item; lasting rules and decisions move to the product's area (knowledge layout, "A product with a plan").
 3. **Distillation** — found with the `distill` skill: its document mode for one note, its research mode for a folder. Run only its steps 1 to 3 (find the homes, gather candidates, judge and sort) and list here each durable item, its existing or proposed destination, and the minimal patch needed. Prefer an existing area/resource over creating a note. Include how the owning note will retain **exactly one** canonical link to the archived source (see Distillation rules).
 4. **Owning state** — at most one current-state patch and one calendar-day Log entry (with timed sub-bullets if needed) per affected area when meaning changed.
 5. **Archive move** — proposed path under the archive folder and links requiring repair.

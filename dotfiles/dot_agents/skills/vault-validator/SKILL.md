@@ -32,6 +32,7 @@ A section that is absent switches its check off. The wiki's file is the full exa
 | `dated_types`, `dated_month_ok` | Dated notes are named after their `date:`; `YYYY-MM` allowed when the day is unknown |
 | `read_later`, `inbox`, `retention_tags` | Wiki workflow warnings |
 | `summaries` | Warns (`SUMMARY_STALE`) when a note of a listed type is older than a note it links to by more than `grace_days`; links under `skip_prefixes` are not counted |
+| `plans` | Backlog.md plans as AMC reads them: only `<projects>/<name>/backlog` is a plan, so a deeper one is an error (`NESTED_PLAN`); a main note's `area:` must lead to a folder with a main note in the repository (`PROJECT_AREA`); a plan in `<archive>/<name>/backlog` holds no open item in `tasks/` (`ARCHIVED_OPEN_ITEMS`); plans whose main notes share a `repository:` (else an `area:`) never repeat an item code (`REPEATED_ITEM_CODE`). `projects` and `archive` name the folders (default `10-projects`, `40-archive`) |
 | `skills` | Required skills, found in `root` (the repo's own) or else in `shared_root` (such as `~/.agents/skills`); name and description checks on the repo's own skills; required references |
 | `required_files`, `obsidian_plugins`, `operator_guide`, `tend_state` | Repository furniture |
 | `baseline` | Default accepted-debt file |

@@ -76,6 +76,54 @@ class EngineTest(unittest.TestCase):
         rules["summaries"]["skip_prefixes"] = ["notes/fresh"]
         self.assertEqual([], [f for f in self.findings(**rules) if f.rule == "SUMMARY_STALE"])
 
+    def plan(self, folder: str, items: dict[str, str], main: str = "") -> None:
+        write(self.root / folder / "backlog/config.yml", "project_name: x\n")
+        write(self.root / folder / f"{Path(folder).name}.md", f"---\ntitle: X\ntype: project\n{main}---\n")
+        for name, status in items.items():
+            write(self.root / folder / "backlog" / name, f"---\nid: X\nstatus: {status}\n---\n")
+
+    def plan_errors(self, **settings):
+        rules = {"note_roots": [], "plans": settings or {"projects": "10-projects"}}
+        return {(f.rule, f.path) for f in VaultValidator(self.root, rules=rules).run() if f.severity == "error"}
+
+    def test_plan_checks_need_the_plans_rule(self) -> None:
+        self.plan("10-projects/app/inner", {})
+        self.assertEqual(set(), {r for r, _ in self.errors(note_roots=[])})
+        self.assertEqual({("NESTED_PLAN", "10-projects/app/inner/backlog/config.yml")}, self.plan_errors())
+
+    def test_an_area_line_must_lead_to_a_folder_with_a_main_note(self) -> None:
+        self.plan("10-projects/app-v1", {}, "area: '[[20-areas/app]]'\n")
+        self.plan("10-projects/app-v2", {}, "area: [[20-areas/app/]]\n")
+        self.plan("10-projects/app-v3", {}, "area: ../outside\n")
+        write(self.root / "../outside/outside.md", "x\n")
+        write(self.root / "20-areas/app/notes.md", "x\n")
+        broken = {path for rule, path in self.plan_errors() if rule == "PROJECT_AREA"}
+        self.assertEqual({f"10-projects/app-v{n}/app-v{n}.md" for n in (1, 2, 3)}, broken)
+        write(self.root / "20-areas/app/README.md", "x\n")
+        self.assertEqual({"10-projects/app-v3/app-v3.md"}, {p for r, p in self.plan_errors() if r == "PROJECT_AREA"})
+
+    def test_an_archived_plan_holds_no_open_items(self) -> None:
+        self.plan("40-archive/app-v0", {"tasks/app-1 - Done.md": "Done", "tasks/app-2 - Open.md": "To Do",
+                                        "completed/app-3 - Old.md": "Done"})
+        self.plan("40-archive/old/app-v00", {"tasks/app-9 - Open.md": "To Do"})
+        found = [f for f in VaultValidator(self.root, rules={"plans": {"archive": "40-archive"}}).run() if f.rule == "ARCHIVED_OPEN_ITEMS"]
+        self.assertEqual([("error", "40-archive/app-v0/backlog/config.yml")], [(f.severity, f.path) for f in found])
+        self.assertIn("APP-2 is still open", found[0].message)
+
+    def test_a_products_projects_share_one_item_count(self) -> None:
+        area = "area: 20-areas/app\n"
+        write(self.root / "20-areas/app/app.md", "x\n")
+        self.plan("10-projects/app-v1", {"tasks/app-1 - A.md": "To Do", "completed/app-2 - B.md": "Done"}, area)
+        self.plan("10-projects/app-v2", {"tasks/app-2 - C.md": "To Do", "tasks/app-3 - D.md": "To Do"}, area)
+        self.plan("40-archive/app-v0", {"archive/tasks/app-3 - E.md": "To Do"}, "repository: ~/code/app\n")
+        self.plan("10-projects/other", {"tasks/app-1 - F.md": "To Do"})
+        repeated = {p for r, p in self.plan_errors() if r == "REPEATED_ITEM_CODE"}
+        self.assertEqual({"10-projects/app-v1/backlog/config.yml", "10-projects/app-v2/backlog/config.yml"}, repeated)
+        self.plan("10-projects/app-v3", {"tasks/app-3 - G.md": "To Do"}, "repository: ~/code/app/\n")
+        repeated = {p for r, p in self.plan_errors() if r == "REPEATED_ITEM_CODE"}
+        self.assertIn("40-archive/app-v0/backlog/config.yml", repeated)
+        self.assertIn("10-projects/app-v3/backlog/config.yml", repeated)
+
     def test_baseline_downgrades_only_the_listed_finding(self) -> None:
         write(self.root / "notes/a.md", "---\ntype: note\n---\n")
         write(self.root / "notes/b.md", "---\ntype: note\n---\n")
