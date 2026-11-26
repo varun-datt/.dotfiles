@@ -538,6 +538,8 @@ class VaultValidator:
             return re.sub(r"[^\n]", " ", match.group(0))
 
         text = re.sub(r"<!--.*?-->", mask, text, flags=re.DOTALL)
+        # Obsidian shows a fenced block's text as code, so a wikilink there is an example, not a link.
+        text = re.sub(r"^ {0,3}(`{3,}|~{3,})[^\n]*\n.*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)", mask, text, flags=re.DOTALL | re.MULTILINE)
         return re.sub(r"(?<!`)`[^`\n]+`(?!`)", mask, text)
 
     def _resolve_link(self, target: str, source: Path, candidates: Iterable[Path]) -> bool:
