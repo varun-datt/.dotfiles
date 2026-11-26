@@ -13,6 +13,7 @@ SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "knowledge_hom
 
 
 def git(where, *args, env=None):
+    env = env or {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull}
     return subprocess.run(["git", "-C", where, *args], capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
 
 
@@ -113,7 +114,8 @@ class KnowledgeHomeTest(unittest.TestCase):
         self.assertEqual(self.problems(self.repo), [])
         git(self.repo, "rm", "-q", "--cached", "--", "docs/PLAN.md")
         self.stage(self.repo, "backlog/tasks/app-1 - Start.md", "text\n")
-        git(self.repo, "commit", "-q", "-m", "plan kept from before the rule")
+        done = git(self.repo, "commit", "-q", "-m", "plan kept from before the rule")
+        self.assertEqual(done.returncode, 0, done.stderr)
         self.stage(self.repo, "backlog/tasks/app-1 - Start.md", "changed\n")
         self.assertEqual(self.problems(self.repo), [])
 
