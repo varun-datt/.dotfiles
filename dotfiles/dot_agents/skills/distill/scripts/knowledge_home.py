@@ -11,8 +11,9 @@ knowledge bases list ties neither. AMC reads ties the same way (src/host/ties.ts
 
 In a covered code repository a record stays only if it passes the three-part test: something the repository
 runs reads or cites it, a code change could make it false, or anyone working there needs it. The paths below
-fail it by their kind, so they are refused: research, notes and scratch folders, dated notes outside a decisions
-folder, new gotchas or learnings files, and gotchas lines that name no path in the repository. A commit that
+fail it by their kind, so they are refused: research, notes and scratch folders, a project's plan (a backlog
+folder, a root PLAN.md or ROADMAP.md), dated notes outside a decisions folder, new gotchas or learnings files,
+and gotchas lines that name no path in the repository. A commit that
 must keep one anyway is the owner's to make: git -c hook.knowledge-home.enabled=false commit ...
 """
 
@@ -24,6 +25,8 @@ import sys
 
 SOURCES = "~/.config/kb/sources.json"
 FOLDERS = ("research/", "docs/research/", "notes/", "docs/notes/", ".scratch/")
+PLANS = ("backlog/",)
+PLAN_FILES = {"PLAN.md", "ROADMAP.md"}
 TRAPS = re.compile(r"^(gotchas|learnings|lessons|til)\b.*\.md$", re.I)
 DATED = re.compile(r"^\d{4}-\d{2}-\d{2}[-_].*\.md$")
 DECISIONS = {"decisions", "adr", "adrs", "decision-records"}
@@ -151,6 +154,8 @@ def judge(top, rel, new, added=()):
         for folder in FOLDERS:
             if rel.startswith(folder):
                 return f"{folder} holds research and notes"
+        if rel.startswith(PLANS) or rel in PLAN_FILES:
+            return "a project's plan lives in a project folder in the tied knowledge base's 10-projects"
         if DATED.match(name) and not DECISIONS & set(rel.lower().split("/")[:-1]):
             return "a dated note is research or an event"
     if TRAPS.match(name):

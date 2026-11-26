@@ -101,6 +101,22 @@ class KnowledgeHomeTest(unittest.TestCase):
                 self.assertIn(self.kb, found[0])
                 git(self.repo, "rm", "-q", "--cached", "--", rel)
 
+    def test_refuses_a_new_plan_file_but_lets_an_existing_one_change(self):
+        for rel in ("backlog/tasks/app-1 - Start.md", "backlog/config.yml", "PLAN.md", "ROADMAP.md"):
+            with self.subTest(rel=rel):
+                self.stage(self.repo, rel, "text\n")
+                found = self.problems(self.repo)
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("a project's plan lives in a project folder in the tied knowledge base's 10-projects", found[0])
+                git(self.repo, "rm", "-q", "--cached", "--", rel)
+        self.stage(self.repo, "docs/PLAN.md", "text\n")
+        self.assertEqual(self.problems(self.repo), [])
+        git(self.repo, "rm", "-q", "--cached", "--", "docs/PLAN.md")
+        self.stage(self.repo, "backlog/tasks/app-1 - Start.md", "text\n")
+        git(self.repo, "commit", "-q", "-m", "plan kept from before the rule")
+        self.stage(self.repo, "backlog/tasks/app-1 - Start.md", "changed\n")
+        self.assertEqual(self.problems(self.repo), [])
+
     def test_keeps_docs_decisions_and_code_in_a_covered_repository(self):
         for rel in ("docs/testing.md", "docs/decisions/2026-11-25-choice.md", "docs/adr/2026-11-25-choice.md", "src/research.py"):
             self.stage(self.repo, rel, "text\n")
