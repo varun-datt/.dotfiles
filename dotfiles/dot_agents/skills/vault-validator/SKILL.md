@@ -26,7 +26,7 @@ A section that is absent switches its check off. The wiki's file is the full exa
 
 | Key | Check |
 | --- | --- |
-| `note_roots`, `skip_names` | Which folders hold notes; file names skipped |
+| `note_roots`, `skip_names`, `skip_paths` | Which folders hold notes; file names skipped; paths skipped by glob from the root (`*` crosses folders), such as a project plan's `10-projects/*/backlog/*` files, which keep their own tool's format |
 | `required_fields`, `types`, `statuses`, `type_fields`, `date_fields` | Front matter fields and values |
 | `contexts`, `mixed_context` | Allowed `context:` values, and where an exception applies |
 | `dated_types`, `dated_month_ok` | Dated notes are named after their `date:`; `YYYY-MM` allowed when the day is unknown |

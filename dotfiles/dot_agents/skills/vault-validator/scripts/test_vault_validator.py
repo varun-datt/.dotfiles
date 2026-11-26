@@ -87,6 +87,22 @@ class EngineTest(unittest.TestCase):
             {(f.path, f.severity) for f in found if f.rule == "FRONTMATTER_REQUIRED"},
         )
 
+    def test_paths_matching_skip_paths_are_not_notes(self) -> None:
+        write(self.root / "notes/app/backlog/tasks/app-1 - Start.md", "---\nid: APP-1\nstatus: To Do\n---\n")
+        write(self.root / "notes/app/backlog/completed/deep/app-2 - Done.md", "no front matter\n")
+        write(self.root / "notes/app/plan.md", "no front matter\n")
+        self.assertEqual(
+            {("FRONTMATTER_PARSE", "notes/app/plan.md"),
+             ("FRONTMATTER_PARSE", "notes/app/backlog/completed/deep/app-2 - Done.md"),
+             ("FRONTMATTER_REQUIRED", "notes/app/backlog/tasks/app-1 - Start.md"),
+             ("FRONTMATTER_TYPE", "notes/app/backlog/tasks/app-1 - Start.md")},
+            {(rule, path) for rule, path in self.errors() if rule != "FILENAME"},
+        )
+        self.assertEqual(
+            {("FRONTMATTER_PARSE", "notes/app/plan.md")},
+            {(rule, path) for rule, path in self.errors(skip_paths=["notes/*/backlog/*"]) if rule != "FILENAME"},
+        )
+
     def test_notes_git_ignores_are_skipped(self) -> None:
         import subprocess
 

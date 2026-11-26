@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import fnmatch
 import json
 import re
 import subprocess
@@ -262,13 +263,17 @@ class VaultValidator:
 
     def _collect_notes(self) -> None:
         skip = {name.lower() for name in self.rules.get("skip_names", ["readme.md"])}
+        skip_paths = self.rules.get("skip_paths", [])
         candidates: list[Path] = []
         for directory in self.rules.get("note_roots", []):
             base = self.root / directory
             if not base.exists():
                 continue
             candidates.extend(
-                path for path in sorted(base.rglob("*.md")) if path.name.lower() not in skip
+                path
+                for path in sorted(base.rglob("*.md"))
+                if path.name.lower() not in skip
+                and not any(fnmatch.fnmatchcase(path.relative_to(self.root).as_posix(), pattern) for pattern in skip_paths)
             )
         ignored = git_ignored(self.root, candidates)
         for path in candidates:
