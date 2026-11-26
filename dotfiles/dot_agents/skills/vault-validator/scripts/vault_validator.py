@@ -438,6 +438,7 @@ class VaultValidator:
         fm = note.frontmatter
         blank = [field for field in ("goal", "due") if field in fm and not meaningful(fm[field])]
         open_tasks = any(match.group(1).strip() for match in TASK_RE.finditer(note.body))
+        open_tasks = open_tasks or (note.path.parent / "backlog" / "config.yml").is_file()
         if blank or not open_tasks:
             details = []
             if blank:

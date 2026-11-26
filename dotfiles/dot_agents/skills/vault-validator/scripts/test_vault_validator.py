@@ -124,6 +124,14 @@ class EngineTest(unittest.TestCase):
         self.assertIn("40-archive/app-v0/backlog/config.yml", repeated)
         self.assertIn("10-projects/app-v3/backlog/config.yml", repeated)
 
+    def test_a_project_with_a_plan_has_task_content(self) -> None:
+        rules = {"types": ["project"], "type_fields": {"project": ["goal", "due"]}}
+        for name in ("planned", "empty"):
+            write(self.root / f"notes/{name}/{name}.md", "---\ntitle: X\ntype: project\ngoal: G\ndue: 2027-01-01\n---\n")
+        write(self.root / "notes/planned/backlog/config.yml", "project_name: x\n")
+        shells = [f.path for f in self.findings(**rules) if f.rule == "PROJECT_SHELL"]
+        self.assertEqual(["notes/empty/empty.md"], shells)
+
     def test_baseline_downgrades_only_the_listed_finding(self) -> None:
         write(self.root / "notes/a.md", "---\ntype: note\n---\n")
         write(self.root / "notes/b.md", "---\ntype: note\n---\n")
