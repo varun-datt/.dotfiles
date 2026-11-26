@@ -90,6 +90,36 @@ class WikiCommitTest(unittest.TestCase):
         self.assertIn("approval", out)
         self.assertEqual(self.status(), " D 00-inbox/old.md\n")
 
+    def moved_folder(self):
+        (self.root / "10-projects" / "app" / "plan").mkdir(parents=True)
+        (self.root / "10-projects" / "app" / "app.md").write_text("main\n" * 20)
+        (self.root / "10-projects" / "app" / "plan" / "a.md").write_text("a\n")
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-qm", "app")
+        git(self.root, "mv", "10-projects/app", "10-projects/app-v1")
+        (self.root / "10-projects" / "app-v1" / "app.md").write_text("main\n" * 19 + "edited\n")
+
+    def test_commits_a_moved_folder(self):
+        self.moved_folder()
+        (self.root / "00-inbox" / "theirs.md").write_text("theirs\n")
+        rc, out = self.run_main("10-projects/app", "10-projects/app-v1", "-m", "refactor: move")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.status(), "?? 00-inbox/theirs.md\n")
+        self.assertEqual(git(self.root, "ls-files", "10-projects").split(), ["10-projects/app-v1/app.md", "10-projects/app-v1/plan/a.md"])
+
+    def test_refuses_a_moved_folder_that_lost_a_note(self):
+        self.moved_folder()
+        git(self.root, "rm", "-qf", "10-projects/app-v1/plan/a.md")
+        rc, out = self.run_main("10-projects/app", "10-projects/app-v1", "-m", "refactor: move")
+        self.assertEqual(rc, 2)
+        self.assertIn("approval", out)
+
+    def test_refuses_a_move_into_a_path_not_given(self):
+        self.moved_folder()
+        rc, out = self.run_main("10-projects/app", "-m", "refactor: move")
+        self.assertEqual(rc, 2)
+        self.assertIn("approval", out)
+
     def test_nothing_to_commit(self):
         rc, out = self.run_main("00-inbox/old.md", "-m", "docs: x")
         self.assertEqual(rc, 0)
