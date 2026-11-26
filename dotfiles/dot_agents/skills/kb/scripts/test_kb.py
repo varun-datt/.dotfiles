@@ -72,6 +72,20 @@ class DefaultScope(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertEqual({h["source"] for h in json.loads(out.stdout)}, {"dock-scheduler"})
 
+    def test_a_worktree_outside_every_source_searches_the_source_holding_its_main_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = os.path.join(tmp, "space")
+            repo, tree = os.path.join(root, "repo"), os.path.join(tmp, "elsewhere", "tree")
+            os.makedirs(repo)
+            git = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True, capture_output=True)
+            git("init", "-q", "-b", "main")
+            git("-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-q", "--allow-empty", "-m", "first")
+            git("worktree", "add", "-q", "-b", "side", tree)
+            os.makedirs(os.path.join(tree, "src"))
+            sources = [{"name": "space", "root": os.path.realpath(root)}, {"name": "other", "root": os.path.realpath(HERE)}]
+            self.assertEqual([s["name"] for s in kb.holding(sources, os.path.join(tree, "src"))], ["space"])
+            self.assertEqual(kb.holding(sources, os.path.join(tmp, "elsewhere")), [])
+
     def test_outside_every_source_kb_asks_which_to_search(self):
         out = cli(["search", "SlotConflictException", "--mode", "regex"], HERE)
         self.assertEqual(out.returncode, 2)

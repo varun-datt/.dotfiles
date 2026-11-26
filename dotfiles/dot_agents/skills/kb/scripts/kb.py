@@ -363,9 +363,25 @@ def pick(sources, names, parser):
     return [s for s in sources if s["name"] in names]
 
 
+def main_checkout(folder):
+    """The same place in the main checkout when folder is in a git worktree, else None."""
+    done = subprocess.run(["git", "-C", folder, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"],
+                          capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    if done.returncode != 0:
+        return None
+    top, common = (os.path.realpath(p) for p in done.stdout.splitlines()[:2])
+    if os.path.basename(common) != ".git" or os.path.dirname(common) == top:
+        return None
+    return os.path.join(os.path.dirname(common), os.path.relpath(folder, top))
+
+
 def holding(sources, folder):
     folder = os.path.realpath(folder)
-    return [s for s in sources if os.path.commonpath([folder, s["root"]]) == s["root"]]
+    within = lambda f: [s for s in sources if os.path.commonpath([f, s["root"]]) == s["root"]]
+    found = within(folder)
+    if not found and (main := main_checkout(folder)):
+        found = within(main)
+    return found
 
 
 def main(argv=None):
