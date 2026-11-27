@@ -17,6 +17,7 @@ TRY_NO_STEPS = ("**On a branch, not merged:** paths shown one way (AMC-287).\n\n
 NO_NEXT = "Both done.\n\n**In your instructions:** facts a log shows are stated, not asked."
 FIRST_PERSON = ("I've recorded your answers. AMC-291 waits on AMC-289.\n\n**Recorded only:** two items.\n\n"
                 "**Next:** you rule.\n\nEverything we discussed is done or recorded where it belongs.")
+NOTHING_TO_INSTALL = "**In main, nothing to install:** \"Merged into main; no new version (no release note).\" Tests only."
 
 
 class Transcript:
@@ -56,7 +57,8 @@ class ReplyRules(unittest.TestCase):
         return rr.check_runs.rows()
 
     def test_blocks_the_recorded_asking_breaks_once_each(self):
-        for reply, rule in ((ASKED_IN_TEXT, "ask_in_text"), (TRY_NO_STEPS, "try_without_steps"), (NO_NEXT, "task_end_close")):
+        for reply, rule in ((ASKED_IN_TEXT, "ask_in_text"), (TRY_NO_STEPS, "try_without_steps"), (NO_NEXT, "task_end_close"),
+                            (NOTHING_TO_INSTALL, "task_end_close")):
             os.remove(os.environ["CHECK_RUNS"]) if os.path.exists(os.environ["CHECK_RUNS"]) else None
             out = self.stop(user(), said(reply))
             self.assertEqual(out["decision"], "block", rule)

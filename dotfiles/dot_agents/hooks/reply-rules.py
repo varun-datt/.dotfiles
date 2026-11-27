@@ -13,7 +13,7 @@ import check_runs  # noqa: E402
 NAME = "reply-rules"
 FIRST = re.compile(r"\b(?:I|I'm|I've|I'll|I'd|me|my|mine|we|we're|we've|we'll|our|ours)\b")
 ITEM_ID = re.compile(r"\b(?!(?:UTF|ISO|RFC|BY|SHA|WCAG|CVE|HTTP|ES|GPT|P)-)[A-Z]{2,5}-\d+(?:\.\d+)?\b")
-LABELS = re.compile(r"In your \w+|Built, needs an upgrade|On a branch, not merged|Scratch only|Recorded only")
+LABELS = re.compile(r"In your \w+|Built, needs an upgrade|In main, nothing to install|On a branch, not merged|Scratch only|Recorded only")
 TRY = re.compile(r"\byou try\b|\bwaits? (?:for|on) your try\b|\bwait(?:s|ing)? for you to try\b|\bset (?:it )?(?:to )?To try\b",
                  re.I)
 STEPS = re.compile(r"^\s*\d+\.\s", re.M)
