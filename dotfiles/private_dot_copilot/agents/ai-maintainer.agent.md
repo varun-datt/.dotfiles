@@ -43,11 +43,11 @@ The eval-set format is skill-creator's: a JSON list of `{"query": ..., "should_t
 3. Present the cost and run the trigger test on the current description. Then, if approved, run the loop.
 4. Show the old and new description with train and test scores. A new description replaces the old one only on approval.
 
-**Question review** (part of every periodic review; tunes the user instructions' "Deciding whether to ask"):
-1. From the question tool's calls and answers in the session transcripts since the last review, group the questions by kind (what was being decided, not the item).
-2. Per kind: how many asks, how often the recommended option was taken, and any the owner called unnecessary or answered with a new rule instead.
-3. From final reports, the `not approved` choices the owner later overturned, by kind; and a sample of Record only choices from commits and items, checked against the Review later criteria, since a list never overturned may only be rubber-stamped.
-4. Propose: kinds taken nearly every time stop being asked, with where the answer is recorded (a skill default or a ruling); overturned kinds become asks. Each proposal names its counts and sessions.
+**Question review** (part of every periodic review; tunes the routes in `~/.agents/attention-rules.json`):
+1. Read the answer log (`~/.local/state/agent-hooks/question-answers.jsonl`) since the last review: one row per question, with its session, app, kind and what the owner picked (recommended, other, own words, declined).
+2. Per kind: how many asks, how often the recommended option was taken, and, from the session transcripts, any the owner called unnecessary or answered with a new rule instead.
+3. From final reports, the `not approved` choices the owner later overturned, by kind; and a sample of Record only choices from commits and items, checked against their kind's route in the rules file, since a list never overturned may only be rubber-stamped.
+4. Propose route changes in the rules file: a kind taken nearly every time stops being asked, with where its answer is recorded (a skill default or a ruling); an overturned kind becomes an ask. Each proposal names its counts and sessions.
 
 **Check review** (part of every periodic review; the asking and reply rules are enforced by hooks, so a quiet hook is a broken rule):
 1. Run Check health. A check marked QUIET, or any error or unread row, comes first in the report as a defect, with the trigger counts.
