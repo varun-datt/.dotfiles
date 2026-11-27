@@ -188,6 +188,46 @@ def cli_credits(path, low, high):
     return round(nano / 1e9, 2)
 
 
+def chat_model(session, until=None):
+    """(model, effort) a chat was set to at a time, from its Copilot CLI events log, else (None, None)."""
+    path = cli_log(session) if session else None
+    if path is None:
+        return None, None
+    model = effort = None
+    with path.open(errors="replace") as f:
+        for line in f:
+            if '"session.model_change"' not in line:
+                continue
+            try:
+                row = json.loads(line)
+                data, at = row["data"], parse_time(row["timestamp"])
+            except (ValueError, KeyError, TypeError, AttributeError):
+                continue
+            if until is not None and at > until:
+                break
+            model, effort = data.get("newModel") or model, data.get("reasoningEffort") or effort
+    return model, effort
+
+
+# Credits are estimated from past items run the same way: model, effort and size first, else model and effort.
+CREDIT_TIERS = ((("model", "effort", "size"), 3), (("model", "effort"), MIN_HISTORY))
+
+
+def credit_history(records, model, effort, size):
+    """A credit estimate from past items with the same model, effort and size, else the same model and effort, or None."""
+    if not model:
+        return None
+    want = {"model": model, "effort": effort, "size": size}
+    past = [i for i in completed(records) if is_number(i.get("credits_actual")) and i.get("credits_source") == "chat log"]
+    for keys, least in CREDIT_TIERS:
+        if any(want[k] is None for k in keys):
+            continue
+        same = [i["credits_actual"] for i in past if all(i.get(k) == want[k] for k in keys)]
+        if len(same) >= least:
+            return {"credits_estimate": round(percentile(same, 50)), "credits_high": round(percentile(same, 75)), "credits_method": f"history of {len(same)} by {'+'.join(keys)}"}
+    return None
+
+
 QUESTION_TOOLS = ("vscode_askQuestions", "ask_user")
 
 
@@ -335,6 +375,8 @@ def completed(records):
             ended[(r["id"], r["at"])] = item
         elif r["event"] == "pause" and (item := ended.get((r["id"], r.get("for")))) and "paused_min" not in item and is_number(r.get("paused_min")):
             item |= {"actual": round(max(0, item["wall_min"] - r["paused_min"]), 1), "paused_min": r["paused_min"]} | ({"questions": r["questions"]} if "questions" in r else {})
+        elif r["event"] == "how" and (item := ended.get((r["id"], r.get("for")))):
+            item |= {k: r[k] for k in ("model", "effort", "size") if r.get(k) and not item.get(k)}
         elif r["event"] == "drop":
             if starts.pop(r["id"], None) is None:
                 last = next((n for n in range(len(items) - 1, -1, -1) if items[n]["id"] == r["id"]), None)
@@ -877,7 +919,10 @@ def main(argv=None):
     p.add_argument("--method", required=True, choices=METHODS, help="how the estimate was made")
     p.add_argument("--serves", default="", help="id of the planned feature this enabler makes possible or faster")
     p.add_argument("--run", default="")
-    p.add_argument("--credits", type=float, default=None, help="estimated credits the item spends")
+    p.add_argument("--credits", type=float, default=None, help="estimated credits the item spends; default from past items run on the same model, effort and size")
+    p.add_argument("--size", choices=("S", "M", "L"), default=None, help="the item's size label")
+    p.add_argument("--model", default=None, help="default the chat's model, read from its log")
+    p.add_argument("--effort", default=None, help="default the chat's reasoning effort, read from its log")
     p.add_argument("--session", default=None, help="the chat's id (AMC's is mapped to its Copilot session), so end takes the item's credits from that chat's own log; default the armed run's, else this shell's chat")
     p = sub.add_parser("end", help="stamp the end of an item")
     p.add_argument("--id", required=True)
@@ -947,13 +992,16 @@ def main(argv=None):
                 return 1
         credits = credits_fields("start")
         session = (hook_session(args.session) if args.session else None) or next((r.get("session") for _, r in armed()[0] if isinstance(r, dict) and args.run and r.get("run") == args.run and r.get("session")), None) or own_session()
-        record = {"event": "start", "id": args.id, "kind": args.kind, "estimate": args.estimate, "method": args.method, "serves": args.serves, "run": args.run, "credits_estimate": args.credits} | credits | ({"session": session} if session else {}) | git_place() | {"at": now().isoformat()}
+        model, effort = chat_model(session, now())
+        how = {k: v for k, v in (("model", args.model or model), ("effort", args.effort or effort), ("size", args.size)) if v}
+        guess = None if args.credits is not None else credit_history(read(), how.get("model"), how.get("effort"), how.get("size"))
+        record = {"event": "start", "id": args.id, "kind": args.kind, "estimate": args.estimate, "method": args.method, "serves": args.serves, "run": args.run} | how | (guess or {"credits_estimate": args.credits}) | credits | ({"session": session} if session else {}) | git_place() | {"at": now().isoformat()}
         append(record)
         targets = [pr for pr in armed()[0] if isinstance(pr[1], dict) and pr[1].get("run") == args.run] if args.run else [c for c in [pick()[0]] if c]
         for path, run in targets:
             if run.get("blocked"):
                 save_run(path, {k: v for k, v in run.items() if k not in ("blocked", "blockedAt")})
-        shown = ("id", "kind", "estimate", "method", "credits_estimate", "credits_at_start", "credits_unknown", "branch")
+        shown = ("id", "kind", "estimate", "method", "model", "effort", "size", "credits_estimate", "credits_high", "credits_method", "credits_at_start", "credits_unknown", "branch")
         print(json.dumps({k: record[k] for k in shown if k in record} | {"started": record["at"]}))
     elif args.command == "end":
         start = open_start(read(), args.id)

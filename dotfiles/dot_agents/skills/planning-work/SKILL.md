@@ -111,7 +111,7 @@ for each kind of repository: [references/backlog.md](references/backlog.md).
   before any further step of the item or the plan; the item resumes after the answer. The guard
   keeps the turn going between items; it never lets an owner's question wait for an item's end.
 - Stamp every item: `estimates.py start --id <id> --kind <kind> --estimate <min> --method <method>
-  --run <run>` before it (an enabler adds `--serves <feature id>`), `estimates.py end --id <id>`
+  --run <run> --size <S|M|L>` before it (an enabler adds `--serves <feature id>`), `estimates.py end --id <id>`
   after its commit. Start the clock before the item's first step, its reading included, not when
   its build begins. Never work out minutes by hand. An item another item covered, or one logged by
   mistake, is closed with `estimates.py drop --id <id> --reason "covered by <id>"` instead of
@@ -145,7 +145,13 @@ for each kind of repository: [references/backlog.md](references/backlog.md).
   item's window out of `actual`; `wall_min`, `paused_min` and `questions` keep the start-to-end
   time, the time waited and how many questions waited. `repause` logs the waits an older item's
   `end` missed.
-- Give `start` a credit estimate too, `--credits <n>`. `start` and `end` each read the account's
+- Pass the item's size label to `start` (`--size S|M|L`). `start` records the chat's model and
+  effort from its log, and without `--credits` estimates credits from past items run on the same
+  model, effort and size (3 or more), else the same model and effort (5 or more), printing the
+  median and the 1-in-4 high; a judged `--credits <n>` only where no history matches. Model and
+  effort change an item's cost about fivefold, so a judged figure that ignores them misleads. A
+  `how` record adds model, effort and size to an item logged before they were recorded.
+- `start` and `end` each read the account's
   credits-used figure (`gh api /copilot_internal/user`, undocumented) and `end` stores the
   difference as the item's credit actual (in-chat items only). A failed read never blocks a stamp; it marks the
   item's credits unknown, with a reason code (`gh-missing`, `gh-exit-<n>`, `timeout`,

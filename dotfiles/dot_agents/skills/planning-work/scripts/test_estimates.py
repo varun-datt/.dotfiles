@@ -241,6 +241,58 @@ class CreditsTest(Isolated):
         [item] = estimates.completed(estimates.read())
         self.assertEqual((item["credits_actual"], item["credits_source"]), (3.75, "chat log"))
 
+    def past_item(self, item_id, model, effort, size, spent, minute):
+        t0 = datetime(2026, 11, 20, 8, 0, tzinfo=timezone.utc) + timedelta(minutes=minute)
+        at = lambda m: (t0 + timedelta(minutes=m)).isoformat().replace("+00:00", "Z")
+        self.cli_chat(f"chat-{item_id}", [{"type": "session.model_change", "timestamp": at(-1), "data": {"newModel": model, "reasoningEffort": effort}},
+                                           {"type": "session.usage_record", "timestamp": at(1), "data": {"usage": {"copilotUsage": {"totalNanoAiu": spent * 1e9}}}}])
+        with contextlib.redirect_stdout(io.StringIO()):
+            with mock.patch.object(estimates, "now", return_value=t0):
+                estimates.main(["start", "--id", item_id, "--kind", "fix", "--estimate", "4", "--method", "rounds", "--session", f"chat-{item_id}", "--size", size, "--credits", "0"])
+            with mock.patch.object(estimates, "now", return_value=t0 + timedelta(minutes=2)):
+                estimates.main(["end", "--id", item_id])
+
+    def test_start_estimates_credits_from_past_items_on_the_same_model_effort_and_size(self):
+        for n, spent in enumerate((100, 200, 300, 400)):
+            self.past_item(f"m{n}", "opus", "high", "M", spent, n * 10)
+        self.past_item("s0", "opus", "high", "S", 5, 50)
+        self.past_item("low", "opus", "medium", "M", 7, 60)
+        self.past_item("gpt", "gpt", "high", "M", 9, 70)
+        self.cli_chat("now", [{"type": "session.model_change", "timestamp": "2026-11-21T08:00:00Z", "data": {"newModel": "opus", "reasoningEffort": "high"}}])
+        with contextlib.redirect_stdout(io.StringIO()):
+            estimates.main(["start", "--id", "new", "--kind", "fix", "--estimate", "4", "--method", "rounds", "--session", "now", "--size", "M"])
+        start = estimates.read()[-1]
+        self.assertEqual((start["model"], start["effort"], start["size"]), ("opus", "high", "M"))
+        self.assertEqual((start["credits_estimate"], start["credits_high"], start["credits_method"]), (200, 300, "history of 4 by model+effort+size"))
+
+    def test_too_few_same_size_items_fall_back_to_model_and_effort_and_too_few_give_none(self):
+        for n, (size, spent) in enumerate((("S", 10), ("S", 20), ("L", 30), ("L", 40), ("M", 50))):
+            self.past_item(f"p{n}", "opus", "high", size, spent, n * 10)
+        self.cli_chat("now", [{"type": "session.model_change", "timestamp": "2026-11-21T08:00:00Z", "data": {"newModel": "opus", "reasoningEffort": "high"}}])
+        self.cli_chat("other", [{"type": "session.model_change", "timestamp": "2026-11-21T08:00:00Z", "data": {"newModel": "opus", "reasoningEffort": "low"}}])
+        with contextlib.redirect_stdout(io.StringIO()):
+            estimates.main(["start", "--id", "a", "--kind", "fix", "--estimate", "4", "--method", "rounds", "--session", "now", "--size", "M"])
+            estimates.main(["drop", "--id", "a", "--reason", "test"])
+            estimates.main(["start", "--id", "b", "--kind", "fix", "--estimate", "4", "--method", "rounds", "--session", "other", "--size", "M"])
+        a, b = [r for r in estimates.read() if r["event"] == "start"][-2:]
+        self.assertEqual((a["credits_estimate"], a["credits_method"]), (30, "history of 5 by model+effort"))
+        self.assertIsNone(b["credits_estimate"])
+        self.assertNotIn("credits_method", b)
+
+    def test_a_how_record_adds_model_effort_and_size_to_an_older_item(self):
+        for n in range(3):
+            self.past_item(f"o{n}", "opus", "high", "M", 100 * (n + 1), n * 10)
+        records = estimates.read()
+        for r in records:
+            if r["event"] == "start":
+                for k in ("model", "effort", "size"):
+                    r.pop(k)
+        ends = [r for r in records if r["event"] == "end"]
+        records += [{"event": "how", "id": e["id"], "for": e["at"], "model": "opus", "effort": "high", "size": "M"} for e in ends[:2]]
+        self.assertEqual(estimates.credit_history(records, "opus", "high", "M"), None)
+        records.append({"event": "how", "id": ends[2]["id"], "for": ends[2]["at"], "model": "opus", "effort": "high", "size": "M"})
+        self.assertEqual(estimates.credit_history(records, "opus", "high", "M")["credits_estimate"], 200)
+
     def test_start_records_an_amc_chat_by_its_copilot_session_and_defaults_to_this_shells_chat(self):
         self.amc_chat("amc-chat-d", "cli-d")
         with contextlib.redirect_stdout(io.StringIO()):
