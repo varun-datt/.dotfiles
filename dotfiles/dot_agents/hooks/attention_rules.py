@@ -22,4 +22,4 @@ def load():
 
 
 def review_reasons(rules):
-    return [r for k in rules["kinds"] if k["route"] == "list" for r in k.get("review_reasons", [])]
+    return [r for k in rules["kinds"] for r in k.get("review_reasons", [])]

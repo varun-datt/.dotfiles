@@ -89,6 +89,8 @@ class ReplyRules(unittest.TestCase):
     def test_low_confidence_alone_does_not_make_an_item_worth_review(self):
         self.assertIn("unworthy_shown", rr.findings("Done.\n\n- Button order, not approved: low confidence.")[0])
         self.assertNotIn("unworthy_shown",
+                         rr.findings("Done.\n\n- An assumed default, not approved: fills in what you did not say.")[0])
+        self.assertNotIn("unworthy_shown",
                          rr.findings("Done.\n\n- Button order, not approved: low confidence, crosses a trust boundary.")[0])
 
     def test_blocks_a_yes_no_confirmation_but_not_a_quoted_one(self):
