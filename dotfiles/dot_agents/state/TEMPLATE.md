@@ -11,6 +11,7 @@ Read the section for the topic you are resuming, not the whole file. This holds 
 ## Waiting on the owner
 
 - [ ] What the owner has to do or decide, in one line ([Topic name](#topic-name)).
+- [ ] Greet (AMC-1): a line about one item opens with its name and code, then a colon, so setting the item Done removes it; a mention elsewhere in a line never does.
 
 ## Topic name
 
