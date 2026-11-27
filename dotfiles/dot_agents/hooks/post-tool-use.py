@@ -110,13 +110,6 @@ def picked_in_list(q, answer):
     return "recommended" if recommended and answer.get("selected") == recommended else "other"
 
 
-def app(event):
-    name = event.get("toolName") or event.get("tool_name") or ""
-    if name.startswith("vscode"):
-        return "vscode"
-    return "amc" if os.environ.get("AMC_HOME") else "cli"
-
-
 def rows(event):
     if not rules.is_question(event):
         return []
@@ -141,12 +134,14 @@ def rows(event):
         answers = find_answers(rest)
         if answers is None:
             return []
+    space = rules.settled.workspace(event.get("cwd"))
     out = []
     for q in asked:
         kind = rules.kind_of(q, kinds) or {}
         said = (q["field"].get("title") or q["header"]) if form else q["text"]
         out.append({"time": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                    "session": event.get("session_id") or event.get("sessionId"), "app": app(event),
+                    "session": event.get("session_id") or event.get("sessionId"), "app": rules.app(event),
+                    "workspace": space,
                     "kind": kind.get("id"), "question": " ".join(said.split())[:300],
                     "picked": picked_in_form(q, answers) if form else picked_in_list(q, answers.get(q["header"]))})
     return out

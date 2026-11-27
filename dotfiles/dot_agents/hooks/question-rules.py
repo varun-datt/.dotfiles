@@ -8,6 +8,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import attention_rules  # noqa: E402
+import check_runs  # noqa: E402
+import settled  # noqa: E402
 from attention_rules import SHOWN, norm  # noqa: E402
 
 ASK = re.compile(r"ask.?questions?|ask_?user", re.I)
@@ -142,10 +144,52 @@ def is_question(event):
     return bool(ASK.search(name))
 
 
+def app(event):
+    name = event.get("toolName") or event.get("tool_name") or ""
+    if name.startswith("vscode"):
+        return "vscode"
+    return "amc" if os.environ.get("AMC_HOME") else "cli"
+
+
+def settled_problems(event, questions, rules):
+    """Searches each asked question against the rulings: a cited ruling that no record held before the turn is
+    refused; a question that repeats a ruling is logged, or refused with the ruling named in refuse mode."""
+    cfg = settled.config(rules)
+    asked = [(q, kind_of(q, rules)) for q in questions if not q["open_box"]]
+    asked = [(q, k) for q, k in asked if k and k["route"] == "ask"]
+    if not asked:
+        return []
+    space = settled.workspace(event.get("cwd"))
+    index = settled.Index(settled.units(rules, space))
+    since = settled.turn_start(event.get("session_id") or event.get("sessionId"))
+    found, rows = [], []
+    for q, kind in asked:
+        found += settled.cited_problems(q["name"], q, index, since)
+        hit = settled.match(q, rules, index, since)
+        if not hit:
+            continue
+        mode = cfg.get("mode", "log")
+        rows.append(settled.row(event, q, rules, kind["id"], hit, mode, space, app(event)))
+        if mode == "refuse" and not settled.cites(q, hit):
+            text = " ".join(hit["text"].split())[:200]
+            found.append(f"{q['name']} repeats {settled.ref(hit)}: \"{text}\". Decide it from that ruling and record "
+                         "it; if the ruling leaves it open, cite the ruling in the question and say what it leaves open")
+    settled.write(rows)
+    return found
+
+
 def decide(event):
     if not is_question(event):
         return {}
-    found = problems(questions_in(tool_args(event)))
+    rules = attention_rules.load()
+    questions = questions_in(tool_args(event))
+    found = problems(questions, rules)
+    if not found:
+        try:
+            found = settled_problems(event, questions, rules)
+            check_runs.record("settled", "deny" if found else "pass")
+        except Exception as error:  # noqa: BLE001 - the ruling search never blocks a question by failing
+            check_runs.record("settled", "error", error=str(error)[:200])
     if not found:
         return {}
     reason = ("Question rules: " + " | ".join(found))[:1500]

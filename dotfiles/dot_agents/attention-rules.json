@@ -143,6 +143,19 @@
     "\\b(?:approve|accept|keep)\\b[^.\\n]{0,30}\\bas (?:built|is)\\b",
     "\\balready built\\b"
   ],
+  "settled_check": {
+    "about": "Each asked question is searched against the recorded rulings (the records below and the workspace's state file) and the owner's past answers (the answer log). In log mode a match is only logged, to ~/.local/state/agent-hooks/settled-matches.jsonl; in refuse mode the question is refused with the ruling named, unless it cites that ruling. A ruling a question cites must be in a record written before the owner's last message, in either mode. The owner reviews the logged matches through a chat running `python3 ~/.agents/hooks/settled.py review`, and the owner's go sets mode to refuse.",
+    "mode": "log",
+    "threshold": 0.7,
+    "records": {
+      "agent-mission-control": [
+        "~/sandbox/wiki/10-projects/amc-v1/plan.md",
+        "~/sandbox/wiki/10-projects/amc-v1/backlog/tasks/*.md",
+        "~/sandbox/wiki/10-projects/amc-v1/backlog/completed/*.md"
+      ]
+    },
+    "state": "~/.agents/state/{workspace}/state.md"
+  },
   "surfaces": [
     {
       "what": "Questions",
