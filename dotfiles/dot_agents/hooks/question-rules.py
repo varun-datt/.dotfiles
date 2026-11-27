@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-# preToolUse hook: refuses a question to the owner that breaks the user rules "Deciding whether to ask" and "Asking me to decide".
+# preToolUse hook: refuses a question to the owner that the attention rules file (attention-rules.json) does not route to
+# Ask now. Each question is judged on its own: one per VS Code question, one per field of an AMC form.
 import json
 import os
 import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import attention_rules  # noqa: E402
+from attention_rules import SHOWN, norm  # noqa: E402
 
 ASK = re.compile(r"ask.?questions?|ask_?user", re.I)
-REASONS = ("hard to undo", "changes a lot for the owner", "changes the owner's process",
-           "research says the owner's judgement is needed", "a fact about the owner's work")
-OPENING = re.compile(r"^\s*Ask now:\s*(?P<reason>[^.\n]+?)\s*\.\s*Kind:\s*(?P<kind>[^.\n]+)", re.I)
-UNPREDICTABLE = re.compile(r"\bNot predictable:[^\S\n]*\S+(?:[^\S\n]+\S+){3,}", re.I)
-BUILT = re.compile(r"\b(?:approve|accept|keep)\b[^.\n]{0,30}\bas (?:built|is)\b|\balready built\b", re.I)
+OPENING = re.compile(r"^[^\S\n]*Ask now:[^\S\n]*(?P<kind>[^.\n]+?)[^\S\n]*(?:\.|$)", re.I | re.M)
 BATCH = re.compile(r"\bbatch \d+ of \d+\b", re.I)
 RECOMMENDED = re.compile(r"\brecommended\b", re.I)
 TABLE = re.compile(r"^\s*\|.*\|\s*$\n^\s*\|[\s:|-]*-[\s:|-]*\|\s*$", re.M)
-STREAK = 5
+OPEN_BOX = re.compile(r"^\W*anything off\W*$", re.I)
 LOG = os.path.expanduser("~/.local/state/agent-hooks/question-answers.jsonl")
 
 
@@ -21,57 +23,8 @@ def log_path():
     return os.environ.get("QUESTION_LOG", LOG)
 
 
-def norm(text):
-    return " ".join(re.findall(r"[a-z0-9']+", text.lower()))
-
-
-def opening(question):
-    m = OPENING.search(question.get("message") or question.get("question") or "")
-    if not m or norm(m.group("reason")) not in REASONS:
-        return None
-    return norm(m.group("reason")), norm(m.group("kind"))
-
-
-def answered(kind):
-    try:
-        with open(log_path()) as f:
-            rows = [json.loads(line) for line in f if line.strip()]
-    except OSError:
-        return []
-    return [r.get("took_recommended") for r in rows if r.get("kind") == kind]
-
-
-def problems(questions):
-    found = []
-    if len(questions) > 1 and not any(BATCH.search(q.get("message") or "") for q in questions):
-        found.append("several questions with no batch N of M in a message (label each batch)")
-    for q in questions:
-        name = q.get("header") or q.get("question") or "a question"
-        sorted_as = opening(q)
-        if sorted_as is None:
-            found.append(f"{name} does not open its message with Ask now: <reason>. Kind: <kind>. where the reason is one of: "
-                         + "; ".join(REASONS) + ". A choice with none of these reasons is Review later: decide it, build it, "
-                         "and list it in the final report as not approved, grouped by feature")
-            continue
-        reason, kind = sorted_as
-        if reason != "a fact about the owner's work" and not UNPREDICTABLE.search(q.get("message") or ""):
-            found.append(f"{name} has no 'Not predictable: <why>' line saying why the owner's answer cannot be predicted "
-                         "from the rulings, the instructions and the owner's past answers. Ask now needs both that and the "
-                         "reason; a choice whose answer can be predicted is Review later: decide it, build it, and list it "
-                         "in the final report as not approved")
-        if reason != "a fact about the owner's work" and not TABLE.search(q.get("message") or ""):
-            found.append(f"{name} has no table of what is being decided in its message")
-        for option in q.get("options") or []:
-            if BUILT.search(f"{option.get('label', '')} {option.get('description', '')}"):
-                found.append(f"{name} asks to approve finished work ({option.get('label', '')}): that is Review later, "
-                             "listed in the final report, not asked")
-                break
-        recent = answered(kind)[-STREAK:]
-        if len(recent) == STREAK and all(recent):
-            found.append(f"{name}: the owner took the recommendation the last {STREAK} times a question of kind {kind} was "
-                         "asked. Stop asking it: record its answer as a skill default or a ruling, decide it, and list it "
-                         "in the final report as not approved")
-    return found
+def shows(label):
+    return re.compile(r"^[^\S\n]*(?:[-*][^\S\n]+)?" + re.escape(label) + r":[^\S\n]*\S+(?:[^\S\n]+\S+){3,}", re.I | re.M)
 
 
 def field_options(field):
@@ -87,23 +40,96 @@ def field_options(field):
             for value, label in choices]
 
 
+def open_box(title, options, kind_of_input):
+    return not options and kind_of_input in ("string", None) and bool(OPEN_BOX.match(title or ""))
+
+
 def questions_in(args):
-    """Every question in a question tool's arguments, in one shape, whichever tool sent them.
+    """Every question in a question tool's arguments, one per question the owner answers, whichever tool sent them.
 
     VS Code's askQuestions sends a questions list; Copilot's ask_user sends one message with a requestedSchema
-    (the elicitation form AMC uses) or a question with choices (its older form)."""
+    (the form AMC shows, one question per field) or a question with choices (its older form). Each question has a
+    name, the text its kind and test are read from, the text its table is read from, and its options."""
     if not isinstance(args, dict):
         return []
     if isinstance(args.get("questions"), list):
-        return args["questions"]
+        out = []
+        for q in args["questions"]:
+            text = "\n".join(str(q.get(k) or "") for k in ("message", "question"))
+            options = q.get("options") or []
+            out.append({"header": q.get("header"), "name": q.get("header") or q.get("question") or "a question",
+                        "text": text, "table_text": text, "options": options,
+                        "open_box": open_box(q.get("header") or q.get("question"), options, "string"), "required": False})
+        return out
     if "requestedSchema" in args or "message" in args:
-        fields = (args.get("requestedSchema") or {}).get("properties") or {}
-        options = [o for f in fields.values() if isinstance(f, dict) for o in field_options(f)]
-        return [{"header": "ask_user", "message": args.get("message") or "", "options": options, "fields": fields}]
+        schema = args.get("requestedSchema") or {}
+        fields = {k: f for k, f in (schema.get("properties") or {}).items() if isinstance(f, dict)}
+        required = set(schema.get("required") or [])
+        message = args.get("message") or ""
+        out = []
+        for key, field in fields.items():
+            options = field_options(field)
+            out.append({"header": key, "name": field.get("title") or key, "field": field,
+                        "text": f"{field.get('title') or ''}\n{field.get('description') or ''}", "table_text": message,
+                        "options": options, "required": key in required,
+                        "open_box": open_box(field.get("title") or key, options, field.get("type"))})
+        asked = [q for q in out if not q["open_box"]]
+        if len(asked) == 1 and not OPENING.search(asked[0]["text"]):
+            asked[0]["text"] = message + "\n" + asked[0]["text"]
+        if not asked:
+            out.append({"header": "ask_user", "name": "ask_user", "text": message, "table_text": message, "options": [],
+                        "open_box": False, "required": False})
+        return out
     if "question" in args:
         options = [{"label": str(c), "recommended": bool(RECOMMENDED.search(str(c)))} for c in args.get("choices") or []]
-        return [{"header": "ask_user", "message": args.get("question") or "", "options": options}]
+        text = args.get("question") or ""
+        return [{"header": "ask_user", "name": "ask_user", "text": text, "table_text": text, "options": options,
+                 "open_box": False, "required": False}]
     return []
+
+
+def kind_of(q, rules):
+    """The kind a question names, or None when it names none from the rules file."""
+    m = OPENING.search(q["text"])
+    return rules["by_name"].get(norm(m.group("kind"))) if m else None
+
+
+def judge(q, rules):
+    name = q["name"]
+    if q["open_box"]:
+        return [f"{name} is required: the Anything off box is always optional"] if q["required"] else []
+    said = q["text"] + "\n" + "\n".join(f"{o.get('label', '')} {o.get('description', '')}" for o in q["options"])
+    if any(p.search(said) for p in rules["confirm"]):
+        return [f"{name} is a yes/no confirmation (a confirmation of finished work, in {SHOWN}): drop it, and close "
+                "with an optional Anything off box instead"]
+    m = OPENING.search(q["text"])
+    if not m:
+        return [f"{name} names no kind. Find its kind in {SHOWN}; if none applies, decide it and record it"]
+    kind = rules["by_name"].get(norm(m.group("kind")))
+    if kind is None:
+        return [f"{name} names a kind that is not in {SHOWN}. Find its kind there; if none applies, decide it and "
+                "record it"]
+    if kind["route"] == "list":
+        return [f"{name} is {kind['name']}, which is decided, not asked: decide it, build it, and list it in the final "
+                "report as not approved"]
+    if kind["route"] != "ask":
+        return [f"{name} is {kind['name']}, which is decided, not asked: decide it and record it"]
+    found = []
+    if kind.get("shows") and not shows(kind["shows"]).search(q["text"]):
+        found.append(f"{name} does not show its kind's test: the kind's entry in {SHOWN} says what to show")
+    if kind.get("table") and not TABLE.search(q["table_text"]):
+        found.append(f"{name} has no table of what is being decided")
+    return found
+
+
+def problems(questions, rules=None):
+    rules = rules or attention_rules.load()
+    found = []
+    if len(questions) > 1 and "field" not in questions[0] and not any(BATCH.search(q["text"]) for q in questions):
+        found.append("several questions with no batch N of M in a message (label each batch)")
+    for q in questions:
+        found += judge(q, rules)
+    return found
 
 
 def tool_args(event):
@@ -122,8 +148,7 @@ def decide(event):
     found = problems(questions_in(tool_args(event)))
     if not found:
         return {}
-    reason = "Question rules: " + " | ".join(found)
-    reason = reason[:1500]
+    reason = ("Question rules: " + " | ".join(found))[:1500]
     return {"permissionDecision": "deny", "permissionDecisionReason": reason,
             "hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                    "permissionDecisionReason": reason}}

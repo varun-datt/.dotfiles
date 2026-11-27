@@ -7,6 +7,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import attention_rules  # noqa: E402
 import check_runs  # noqa: E402
 
 NAME = "reply-rules"
@@ -22,8 +23,6 @@ ASK = re.compile(r"\byou decide\b|\bsay whether\b|\blet me know\b|\bwould you li
 NEXT = re.compile(r"^\W*Next:?\W", re.M)
 OPEN = re.compile(r"still open|everything we discussed is done", re.I)
 NOT_APPROVED = re.compile(r"\bnot approved\b", re.I)
-WORTH = ("hard to undo", "changes what you see or do", "crosses a trust boundary", "departs from",
-         "fills in what you did not say", "low confidence", "expensive to find out")
 NOTHING = re.compile(r"\bnothing\b[^.\n]*\bnot approved\b|\bno\b[^.\n]{0,20}\bnot approved\b", re.I)
 
 
@@ -84,11 +83,20 @@ def shown_items(reply):
 
 
 def unworthy_shown(reply, plain):
-    lines = [line.strip()[:80] for line in shown_items(reply) if not any(w in line.lower() for w in WORTH)]
+    worth = attention_rules.review_reasons(attention_rules.load())
+    lines = [line.strip()[:80] for line in shown_items(reply) if not any(w in line.lower() for w in worth)]
     if lines:
         return [f"shows {len(lines)} not-approved item(s) without why it is worth your attention ({lines[0]}…): name "
-                "one of: " + "; ".join(WORTH) + ". An item with none of these is Record only: keep it in the commit or "
-                "item, not the reply"]
+                f"its kind's review reason from {attention_rules.SHOWN}. An item whose kind is not listed for review is "
+                "decided and recorded: keep it in the commit or item, not the reply"]
+    return []
+
+
+def confirmation_asked(reply, plain):
+    patterns = attention_rules.load()["confirm"]
+    hits = [line.strip()[:80] for line in plain.splitlines() if "?" in line and any(p.search(line) for p in patterns)]
+    if hits:
+        return [f"asks a yes/no confirmation ({hits[0]}): drop it, and close with an optional Anything off box instead"]
     return []
 
 
@@ -106,7 +114,7 @@ def bare_ids(reply, plain):
     return [f"names items by number alone ({', '.join(dict.fromkeys(hits))}): write name (id)"] if hits else []
 
 
-BLOCKING = (ask_in_text, try_without_steps, task_end_close, unworthy_shown)
+BLOCKING = (ask_in_text, confirmation_asked, try_without_steps, task_end_close, unworthy_shown)
 LOGGED = (first_person, bare_ids)
 
 

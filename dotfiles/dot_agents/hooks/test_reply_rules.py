@@ -86,6 +86,16 @@ class ReplyRules(unittest.TestCase):
         self.assertIn("unworthy_shown", rr.findings("The milestone is still not approved.")[0])
         self.assertNotIn("unworthy_shown", rr.findings("Nothing here is not approved.")[0])
 
+    def test_low_confidence_alone_does_not_make_an_item_worth_review(self):
+        self.assertIn("unworthy_shown", rr.findings("Done.\n\n- Button order, not approved: low confidence.")[0])
+        self.assertNotIn("unworthy_shown",
+                         rr.findings("Done.\n\n- Button order, not approved: low confidence, crosses a trust boundary.")[0])
+
+    def test_blocks_a_yes_no_confirmation_but_not_a_quoted_one(self):
+        self.assertIn("confirmation_asked", rr.findings("Done.\n\nDoes this match what you see?")[0])
+        self.assertNotIn("confirmation_asked", rr.findings('The owner disliked "does this match?" questions.')[0])
+        self.assertNotIn("confirmation_asked", rr.findings("It matches what you see in the app.")[0])
+
     def test_a_second_stop_after_a_block_records_unfixed_and_lets_the_turn_end(self):
         self.assertEqual(self.stop(user(), said(NO_NEXT))["decision"], "block")
         out = self.stop(user(), said(NO_NEXT), said(NO_NEXT, mid="m2"))

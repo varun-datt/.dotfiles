@@ -1,0 +1,183 @@
+{
+  "about": "The one list of what reaches the owner and how. Every choice an agent meets has one kind below; the kind's route says whether it is asked, decided and listed for review, or decided and recorded. The question check, the reply check and the user instructions read this file. Research: the wiki's 10-projects/amc-v1/research/2026-11-25-when-the-owner-should-be-asked.md, section 2.",
+  "ask_test": "Ask only when both hold: no record or research settles the answer, and the plausible answers lead to different actions; and a wrong guess costs more than the interruption.",
+  "routes": {
+    "ask": {
+      "name": "Ask now",
+      "does": "Ask through the question tool. Each question opens with 'Ask now: <the kind's name>.' and shows its kind's test on a line starting with the kind's 'shows' label. In a form, each field's description does this for its own field."
+    },
+    "list": {
+      "name": "Decide and list for review",
+      "does": "Decide it, build it, and list it in the final report as not approved, one line each: what it changes, its source, and one of its kind's review reasons in those words. Grouped by feature, most consequential first."
+    },
+    "record": {
+      "name": "Decide and record",
+      "does": "Decide it and keep its reason in the commit or the item; never shown to the owner."
+    }
+  },
+  "kinds": [
+    {
+      "id": "owner-intent",
+      "name": "a fact or intent only the owner knows",
+      "route": "ask",
+      "otherwise": "list",
+      "test": "Search the rulings, the item, the plan and past answers first; write each plausible answer beside the action it leads to. When every answer leads to the same action, decide it and list it as filled in.",
+      "shows": "Not settled",
+      "table": false,
+      "review_reasons": ["fills in what you did not say"],
+      "sources": ["Anthropic, trustworthy agents", "OpenAI, Practices for Governing Agentic AI Systems 4.3", "Horvitz 1999"]
+    },
+    {
+      "id": "one-way-open",
+      "name": "a one-way door nothing settles",
+      "route": "ask",
+      "test": "Can it be undone with minimal effort? No, and no ruling, standard or skill default settles it: ask. One-way doors: architecture, tech stack, a new dependency, data or a format something else reads, the branch and pull request structure.",
+      "shows": "Not settled",
+      "table": true,
+      "sources": ["Bezos 2015", "Felt et al.", "OpenAI 4.2"]
+    },
+    {
+      "id": "one-way-settled",
+      "name": "a one-way door a record settles",
+      "route": "list",
+      "test": "Cite the ruling, standard or skill default that settles it; listed because it is hard to undo.",
+      "review_reasons": ["hard to undo"],
+      "sources": ["Bezos 2015", "wiki review-and-memory criteria"]
+    },
+    {
+      "id": "trust-boundary",
+      "name": "a trust-boundary action",
+      "route": "list",
+      "test": "Data sent out, deleting, credentials, security or privacy settings. Under Allow all it is done and listed for review as done, with its undo where one exists (owner, 2026-11-25, option 2). Pushing to a public repository and posting anything other people see are never done and never asked. Spend past an approved budget is a blocker.",
+      "review_reasons": ["crosses a trust boundary"],
+      "sources": ["OpenAI 4.2", "Felt et al.", "Anthropic framework"]
+    },
+    {
+      "id": "blocker",
+      "name": "a blocker",
+      "route": "ask",
+      "test": "Missing access, a sign-in, a failure the agent cannot pass, or a limit the owner set (an approved budget) that the next step would pass. Self-help (search, rerun, docs) tried first and shown.",
+      "shows": "Tried",
+      "table": false,
+      "sources": ["Feng et al., Levels of Autonomy for AI Agents, L4"]
+    },
+    {
+      "id": "process-change",
+      "name": "a change to the owner's process",
+      "route": "ask",
+      "test": "Does it alter who does what, or when, in a step the owner set up (a review, a distill, a render check, a try, the tool a pilot tests)? And no ruling settles it.",
+      "shows": "Not settled",
+      "table": true,
+      "sources": ["Anthropic framework", "NIST AI RMF GOVERN 3.2"]
+    },
+    {
+      "id": "experience",
+      "name": "a whole experience",
+      "route": "ask",
+      "test": "A view or workflow added or removed, or how a whole experience behaves or looks. Asked once, as one plan with every behaviour in one table, never step by step; its taste shown as a picture or a clickable sketch.",
+      "shows": "Not settled",
+      "table": true,
+      "sources": ["Anthropic, Plan Mode", "AMC ruling 4e"]
+    },
+    {
+      "id": "visible-change",
+      "name": "a visible change inside an approved experience",
+      "route": "list",
+      "test": "The owner will see it and can still change it cheaply.",
+      "review_reasons": ["changes what you see or do"],
+      "sources": ["wiki review-and-memory criteria", "Microsoft HAX G9"]
+    },
+    {
+      "id": "two-way",
+      "name": "a two-way door",
+      "route": "record",
+      "test": "A mistake is cheap to notice and reverse: act on about 70% of the information and record the choice with its confidence. Near-equal options and low confidence alone land here; a choice that is also visible, hard to undo or untested takes that kind instead.",
+      "sources": ["Bezos 2016", "Horvitz 1999"]
+    },
+    {
+      "id": "departs-default",
+      "name": "a departure from a default or standard",
+      "route": "list",
+      "test": "Name the skill default or standard it departs from, or the missing test or check that would catch it if wrong.",
+      "review_reasons": ["departs from", "expensive to find out"],
+      "sources": ["OpenAI 4.3", "wiki review-and-memory criteria"]
+    },
+    {
+      "id": "settled",
+      "name": "settled by a record",
+      "route": "record",
+      "never_ask": true,
+      "test": "A ruling, an earlier answer, a standard or an established pattern answers it: apply it and cite it.",
+      "sources": ["Horvitz 1999, principle 11", "Microsoft HAX G12", "Google SRE"]
+    },
+    {
+      "id": "confirmation",
+      "name": "a confirmation of finished work",
+      "route": "record",
+      "never_ask": true,
+      "test": "Would the owner answer by reflex ('does this match?', 'approve as built')? Then it is not a question: the reply or the form closes with an optional 'Anything off?' box.",
+      "sources": ["Felt et al.", "Google SRE"]
+    },
+    {
+      "id": "internal",
+      "name": "an internal choice",
+      "route": "record",
+      "test": "Names, internal structure, labels, wrapping, an icon's look, a fallback, an error's wording: no kind above applies.",
+      "sources": ["wiki review-and-memory criteria"]
+    }
+  ],
+  "none_applies": {
+    "name": "none applies",
+    "route": "record",
+    "does": "A valid pick: decide it and record it."
+  },
+  "anything_off": {
+    "title": "Anything off?",
+    "does": "An optional free-text box with no options, never required; it replaces every yes/no confirmation."
+  },
+  "confirmations": [
+    "\\b(?:does|do) (?:this|that|it|these|the \\w+) (?:match|look right|sound right|look good|work for you)\\b",
+    "\\bis (?:this|that|it) (?:right|correct|ok|okay|what you (?:meant|want(?:ed)?))\\b",
+    "\\bmatch(?:es)? (?:what you see|your understanding|your reading|what you meant)\\b",
+    "\\bconfirm (?:the |this |that |my |your )?(?:understanding|reading|summary|plan)\\b",
+    "\\b(?:approve|accept|keep)\\b[^.\\n]{0,30}\\bas (?:built|is)\\b",
+    "\\balready built\\b"
+  ],
+  "surfaces": [
+    {
+      "what": "Questions",
+      "routes": ["ask"],
+      "rule": "Through the question tool only, each judged on its own: one per VS Code question, one per AMC form field. Each names its ask-route kind and shows its test; a table of what is being decided when the kind needs one; numbered options with the recommended one marked; several questions in one call carry 'batch N of M'.",
+      "checked_by": "question-rules (before the question is shown)"
+    },
+    {
+      "what": "Choices for review",
+      "routes": ["list"],
+      "rule": "One line each in the final report, marked not approved, naming one of its kind's review reasons.",
+      "checked_by": "reply-rules (at the turn's end)"
+    },
+    {
+      "what": "Try-it requests",
+      "routes": ["ask"],
+      "rule": "Only for something new to judge by eye or hand, or a mistake a rollback would not undo; asked first, offering skip; numbered steps in the reply. Otherwise skip it and finish the work.",
+      "checked_by": "reply-rules (a try named without steps)"
+    },
+    {
+      "what": "End-of-task notes",
+      "routes": ["list", "record"],
+      "rule": "A Next line naming the next action and who takes it, then what is still open (or the closing sentence), closed by an optional 'Anything off?' box rather than a yes/no confirmation.",
+      "checked_by": "reply-rules (missing Next line or open list; a yes/no confirmation)"
+    },
+    {
+      "what": "AMC's alerts",
+      "routes": ["ask"],
+      "rule": "A desktop notice only while the owner is away and only for an ask: a question or approval waiting (needs you) or an error (a blocker). A finished turn is a silent notice. Everything else stays quiet in the app.",
+      "checked_by": "AMC's notification rules in the AMC repository (src/ui/notify.ts); AMC does not read this file yet"
+    }
+  ],
+  "answer_log": {
+    "path": "~/.local/state/agent-hooks/question-answers.jsonl",
+    "row": "Per question: time, session, app (amc, vscode or cli), kind, the question's text, and what the owner picked (recommended, other, own words, declined).",
+    "tuning": "Counts by kind. A kind whose recommendation is taken nearly every time is flagged by the weekly tune-up to change route (owner, 2026-11-26, 1a); the check does not refuse on a streak."
+  }
+}

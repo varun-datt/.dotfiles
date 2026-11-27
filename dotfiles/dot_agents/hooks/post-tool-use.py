@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# postToolUse hook: logs, for each answered question to the owner, its kind and whether the owner took the recommendation,
+# postToolUse hook: logs, for each question to the owner, its session, app, kind, text and what the owner picked,
 # and runs the AFTER checks on what a terminal command left on disk, passing their notes to the agent.
 import importlib.util
 import json
@@ -62,32 +62,59 @@ def find_text(value, pattern):
     return None
 
 
-def form_answers(text, fields):
-    """ask_user's answer text, "User responded: a=1, b=x, y", split back into its fields; one field may come bare."""
-    keys = sorted([*fields, *(f + "_words" for f in fields)], key=len, reverse=True)
-    marks = list(re.finditer(r"(?:^|, )(" + "|".join(map(re.escape, keys)) + r")=", text)) if keys else []
+DECLINED = re.compile(r"\bUser (?:declined|cancell?ed|canceled|dismissed|skipped)\b", re.I)
+
+
+def form_answers(text, keys):
+    """ask_user's answer text, "User responded: a=1, b=x, y", split back into its fields; with one question field
+    (an empty Anything off box aside) the answer may come bare."""
+    names = sorted([*keys, *(k + "_words" for k in keys)], key=len, reverse=True)
+    marks = list(re.finditer(r"(?:^|, )(" + "|".join(map(re.escape, names)) + r")=", text)) if names else []
     if not marks:
-        return {next(iter(fields)): text} if len(fields) == 1 else None
+        return {keys[0]: text} if len(keys) == 1 else None
     return {m.group(1): text[m.end():marks[i + 1].start() if i + 1 < len(marks) else len(text)].strip()
             for i, m in enumerate(marks)}
 
 
-def took_form_recommendation(q, answers):
-    picked_any = False
-    for name, field in q["fields"].items():
-        recommended = [o for o in rules.field_options(field) if o["recommended"]]
-        given = answers.get(name)
-        if answers.get(name + "_words"):
-            return False
-        if not recommended:
-            if given and field.get("type") == "string" and not field.get("enum") and not field.get("oneOf"):
-                return False
-            continue
-        value = recommended[0]["value"]
-        if given is None or not (given == value or value.startswith(given + ".") or given.lower() == value.lower()):
-            return False
-        picked_any = True
-    return picked_any
+def same(given, value):
+    given, value = str(given).strip(), str(value).strip()
+    return given.lower() == value.lower() or value.startswith(given + ".")
+
+
+def picked_in_form(q, answers):
+    key, field = q["header"], q["field"]
+    given = answers.get(key)
+    if answers.get(key + "_words"):
+        return "own words"
+    if given is None or given == "":
+        return "declined"
+    options = q["options"]
+    recommended = [o for o in options if o["recommended"]]
+    if recommended and same(given, recommended[0]["value"]):
+        return "recommended"
+    if field.get("type") == "boolean":
+        default = field.get("default")
+        return "recommended" if default is not None and same(given, str(default)) else "other"
+    parts = [given] if not field.get("items") else [p for p in given.split(", ") if p]
+    if options and all(any(same(p, o["value"]) or same(p, o["label"]) for o in options) for p in parts):
+        return "other"
+    return "own words"
+
+
+def picked_in_list(q, answer):
+    if not isinstance(answer, dict) or answer.get("skipped"):
+        return "declined"
+    if answer.get("freeText"):
+        return "own words"
+    recommended = [o.get("label") for o in q["options"] if o.get("recommended")]
+    return "recommended" if recommended and answer.get("selected") == recommended else "other"
+
+
+def app(event):
+    name = event.get("toolName") or event.get("tool_name") or ""
+    if name.startswith("vscode"):
+        return "vscode"
+    return "amc" if os.environ.get("AMC_HOME") else "cli"
 
 
 def rows(event):
@@ -95,26 +122,33 @@ def rows(event):
         return []
     args = rules.tool_args(event)
     rest = {k: v for k, v in event.items() if k not in ("toolArgs", "tool_input")}
-    out = []
-    for q in rules.questions_in(args):
-        sorted_as = rules.opening(q)
-        if sorted_as is None:
-            continue
-        if "fields" in q:
-            text = find_text(rest, RESPONDED)
-            answers = form_answers(text, q["fields"]) if text is not None else None
-            if answers is None:
-                continue
-            took = took_form_recommendation(q, answers)
+    asked = [q for q in rules.questions_in(args) if not q["open_box"]]
+    if not asked:
+        return []
+    kinds = rules.attention_rules.load()
+    form = "field" in asked[0]
+    if form:
+        text = find_text(rest, RESPONDED)
+        if text is None:
+            if not DECLINED.search(json.dumps(rest)):
+                return []
+            answers = {}
         else:
-            answers = find_answers(rest)
-            answer = (answers or {}).get(q.get("header"))
-            if not isinstance(answer, dict) or answer.get("skipped"):
-                continue
-            recommended = [o.get("label") for o in q.get("options") or [] if o.get("recommended")]
-            took = bool(recommended) and answer.get("selected") == recommended and not answer.get("freeText")
-        out.append({"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "reason": sorted_as[0], "kind": sorted_as[1],
-                    "header": q.get("header"), "took_recommended": took})
+            answers = form_answers(text, [q["header"] for q in asked])
+            if answers is None:
+                return []
+    else:
+        answers = find_answers(rest)
+        if answers is None:
+            return []
+    out = []
+    for q in asked:
+        kind = rules.kind_of(q, kinds) or {}
+        said = (q["field"].get("title") or q["header"]) if form else q["text"]
+        out.append({"time": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                    "session": event.get("session_id") or event.get("sessionId"), "app": app(event),
+                    "kind": kind.get("id"), "question": " ".join(said.split())[:300],
+                    "picked": picked_in_form(q, answers) if form else picked_in_list(q, answers.get(q["header"]))})
     return out
 
 
