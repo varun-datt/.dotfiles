@@ -7,7 +7,7 @@ description: Answers a research question from primary web sources, as a cited an
 
 The one entry for web research, with two outputs:
 
-- **Chat answer** (the default): the answer goes in the chat reply.
+- **Chat answer** (the default): the answer goes in the chat reply. Write it in the shape of `~/.agents/skills/reply-research-answer/SKILL.md`.
 - **Note**: one cited, dated note where the repository keeps research. Use it when the caller asks
   for a file, when a decision waits on the answer, or when you are a worker or subagent given one
   question.
