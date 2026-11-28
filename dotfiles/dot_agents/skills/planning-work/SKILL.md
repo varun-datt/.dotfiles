@@ -201,6 +201,7 @@ for each kind of repository: [references/backlog.md](references/backlog.md).
 ## After
 
 - `estimates.py disarm` first, so the wrap-up's final message can end the turn.
+- The final message follows the `reply-run-report` template (`~/.agents/skills/reply-run-report/SKILL.md`).
 - `estimates.py report --run <run>`: estimate against actual, how many came within 25%, minutes by
   kind, and features with their enablers as one share: the mix that came out. Its `credits`
   part lists each item's minutes and credits, estimate beside actual, and the run's totals. The
