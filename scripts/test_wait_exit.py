@@ -300,6 +300,16 @@ class Log(unittest.TestCase):
             with self.subTest(args=args):
                 self.assertEqual(run("--file", self.path, "--log", self.log, *args).returncode, 2)
 
+    def test_a_log_that_never_appears_or_is_deleted_stops_the_wait(self):
+        r = run("--file", self.path, "--log", self.log, "--missing", "2", timeout=15)
+        self.assertEqual(r.returncode, 125, r.stdout + r.stderr)
+        self.assertIn(f"{self.log} has not existed for 2 s: the command never started", r.stdout)
+        self.append("started\n")
+        threading.Timer(1, os.remove, [self.log]).start()
+        r = run("--file", self.path, "--log", self.log, "--missing", "2", timeout=15)
+        self.assertEqual(r.returncode, 125, r.stdout + r.stderr)
+        self.assertEqual(run("--file", self.path, "--log", self.log, "--missing", "-1").returncode, 2)
+
     def test_a_pid_gone_at_the_start_was_not_running(self):
         mod = load()
         with mock.patch.object(mod, "wait_pid", return_value="gone"), \

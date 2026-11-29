@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# wait-exit --pid N | --file F [--timeout S] [--log L [--stall MIN] [--budget MIN]]: wait for one process to end, or for F to hold an exit code.
+# wait-exit --pid N | --file F [--timeout S] [--log L [--stall MIN] [--missing S] [--budget MIN]]: wait for one process to end, or for F to hold an exit code.
 # Never matches processes by text: `pgrep -f` also matches other wait loops whose code holds the text.
 import argparse
 import os
@@ -270,8 +270,9 @@ def span_text(seconds):
     return f"{seconds / 60:.1f} min" if seconds >= 60 else f"{seconds:.0f} s"
 
 
-def with_log(wait, still, deadline, progress, stall=None, budget=None):
+def with_log(wait, still, deadline, progress, stall=None, budget=None, missing=None):
     ticked = False
+    absent = None
     while True:
         step = time.monotonic() + min(1.0, stall.every if stall else 1.0)
         result = wait(step if deadline is None else min(step, deadline))
@@ -280,6 +281,18 @@ def with_log(wait, still, deadline, progress, stall=None, budget=None):
         if done:
             return result, ticked
         ticked = True
+        if missing is not None:
+            now = time.monotonic()
+            if os.path.exists(progress.path):
+                absent = None
+            elif absent is None:
+                absent = now
+            elif now - absent >= missing:
+                progress.say(f"{progress.path} has not existed for {idle_text(missing)}: the command never "
+                             "started, or a step deleted its output and exit files. `cmd > L` makes L at "
+                             "once, so a running command has one. Check the command with ps, then rerun it "
+                             "with its own log and exit files; never delete them while it runs.")
+                return "missing", ticked
         if budget:
             over, total = budget.check(line)
             limit = idle_text(budget.limit)
@@ -322,6 +335,9 @@ def main(argv):
                     help="with --log: warn at half and stop waiting (exit 125, the command left running) when "
                          "the log has not grown and the command's processes used no CPU for MIN minutes "
                          "(default 30; 0 turns it off)")
+    ap.add_argument("--missing", type=float, default=60, metavar="S",
+                    help="with --file and --log: stop waiting (exit 125) when the log has not existed for S "
+                         "seconds, since `cmd > L` makes it at once (default 60; 0 turns it off)")
     ap.add_argument("--budget", type=float, metavar="MIN",
                     help="with --log: the command's time limit in minutes from the start of the wait. Stop "
                          "waiting (exit 123, the command left running) when it passes, or when the log's own "
@@ -337,6 +353,8 @@ def main(argv):
         ap.error("--every must be more than 0")
     if a.stall < 0:
         ap.error("--stall must be 0 or more")
+    if a.missing < 0:
+        ap.error("--missing must be 0 or more")
     if a.budget is not None and (a.budget <= 0 or a.log is None):
         ap.error("--budget takes minutes more than 0, and needs --log")
     try:
@@ -349,7 +367,8 @@ def main(argv):
         progress = Progress(a.log, a.fail, a.every)
         stall = Stall(a.stall * 60, a.log, a.pid) if a.stall else None
         budget = Budget(a.budget * 60, progress) if a.budget else None
-        wait_with = lambda wait, still: with_log(wait, still, deadline, progress, stall, budget)
+        missing = a.missing if a.file is not None and a.missing else None
+        wait_with = lambda wait, still: with_log(wait, still, deadline, progress, stall, budget, missing)
     else:
         wait_with = lambda wait, still: with_dots(wait, still, deadline, a.dots)
     if a.pid is not None:
@@ -367,7 +386,7 @@ def main(argv):
         print(f"pid {a.pid} ended after {time.monotonic() - start:.0f} s")
         return 0
     code, _ = wait_with(lambda d: wait_file(a.file, d), None)
-    if code == "stalled":
+    if code in ("stalled", "missing"):
         return 125
     if code == "over budget":
         return 123
