@@ -1,0 +1,45 @@
+# Agent rules read on demand
+
+The personal instructions (`dotfiles/dot_agents/AGENTS.md`) load in every session, so rules that only some sessions need live here, each linked from the trigger that needs it. "I" and "me" are the owner, as in the instructions.
+
+## Long commands
+
+Read before launching a command that may run over a minute, before waiting on one, and before writing zsh.
+
+- In VS Code, a terminal notification re-injects the whole visible BUFFER, not the command's output — and twice, once at "may be waiting for input" and again at "completed". When a command might block anyway, prefix `clear;`.
+- In zsh a variable holding several words is ONE argument: use an array or `${=VAR}`. `"$var:x…"` applies a zsh modifier when `x` is one (`"$v:help"` is `$v:h` + `elp`, `"$v:src"` fails): write `${var}:x`. Never assign `path`, `fpath`, `cdpath`, `manpath`, `argv`, `UID`, `EUID` or `GID` as plain variables: zsh gives them special meanings.
+- When output overflows the scrollback, the lost head may hold the answer: send it to a file and read that before concluding anything is absent.
+- The terminal outlives the command and the session, so a variable an earlier command exported is still set: check `env` for your prefix and pass your own as a command prefix (`VAR=x cmd`), never `export`.
+- Never detach (`nohup`, `&`, `disown`) a command whose result decides the next step: a detached command sends no notification when it ends.
+- Launch such a command, when it runs over a minute, in the terminal's async mode as `rm -f L.exit; (cd DIR && cmd) > L 2>&1; echo $? > L.exit` (the terminal drops a leading `cd` outside the parentheses), and wait for it as its own sync step with one `wait-exit --file L.exit --log L` (or `--pid N --log L`): it prints the log's newest line each minute and each failure line as it appears, so I can see progress and a failure shows at once. It stops the wait with exit 125, leaving the command running, when the log has not grown and the command used no CPU for 30 minutes (`--stall MIN`): find what it waits on before waiting again.
+- A supervisor (a queue runner, a server, a watcher) is never waited on by its exit, which comes only after you act on what it reports: wait on the event it reports (`runqueue.py wait`).
+- A message from me then stops only the wait, not the command: wait again rather than relaunch it. Never wait with bare `--dots`, which show no progress. After the wait, read only the command's summary lines; never poll the terminal or reread its log.
+- Never wait in a shell loop around `wait-exit`, since it exits with the command's own code and a loop would wait forever on a failure, and never by matching text: `pgrep -f` also matches other wait loops whose code holds the text, so two such loops wait on each other forever.
+- The `rm -f L.exit` comes first in the launching line, before anything that line waits on, and a wait in another command starts only after it has run: a wait started earlier reads the last run's code.
+
+## Delegating
+
+Read before handing work to a subagent.
+
+- Never assume a subagent inherited the personal instructions; several built-in ones do not.
+- In VS Code, `runSubagent` with no agent name gets these instructions, the skills list, the workspace's `AGENTS.md`, user memory (session notes too, which it can write) and the main chat's tools except `runSubagent`, every MCP server's included, so it starts at about 125k tokens (checked 2026-10-26).
+- The `worker` agent (`~/.copilot/agents/worker.agent.md`) gets the same rules and the built-in tools sub-agents use, without MCP servers, and starts at about 51k (checked 2026-10-27): use it for any item that needs no MCP server.
+- The `Explore` agent runs on a small model (Claude Haiku 4.5, checked 2026-11-14) and its search tools see only the open workspace folders: use it only to find files there; a summary of plans or decisions, and any work in a worktree, goes to `worker` or stays in the main chat.
+- An in-chat subagent tool has no timeout and blocks the chat until it returns, so in an unattended run anything later work waits on goes to a CLI process under `timeout` (the orchestrator-workers scripts).
+- **Check its tools too:** a subagent can see a skill listed yet lack the tool the skill needs. One had no terminal, so it couldn't run a CLI-backed skill like `tvly`. Run those from the main session, or name the tool in the prompt and confirm it's available.
+- Unless each subagent is known to have its own shell, assume they share yours: only one may run commands at a time.
+
+## Asking
+
+The rest of the instructions' "Deciding whether to ask" and "Asking me to decide". The question and reply hooks (`~/.agents/hooks/question-rules.py`, `reply-rules.py`) enforce the route, the kind's opening line and test, the table, the batch label, the recommended mark, and refuse asks in the reply's text and yes/no confirmations.
+
+- Attention is exception-based: an ask I would answer by reflex trains me to stop reading and buries the one that needs me. The rules file covers everything that reaches me (questions, choices for review, try-it requests, end-of-task notes, AMC's alerts). Everything shown to me for a choice or a look says why it is worth my attention: its kind, and the kind's test or review reason.
+- In a form, each field's description opens with "Ask now: <its kind>." and shows the kind's test for its field.
+- Review later: a choice I saw in a try that passed, or have used daily in the copy I run, is settled and leaves the list. Low confidence alone lists nothing: a cheap two-way door is recorded with its confidence.
+- Record only covers "none applies" too (how long text wraps, where a crowded label goes, an icon's look, a fallback, an error's wording); a choice that was only expensive to reach keeps its reasoning there so it is never worked out twice. Research: `~/sandbox/wiki/00-inbox/research-review-and-memory-criteria/`.
+- Never a yes/no confirmation ("does this match?"): close with an optional "Anything off?" box instead.
+- Before asking, look for a ruling, preference or skill default that settles it; a settled point is never asked again, and a skill default that looks wrong gets a proposed change to the skill. Facts about my own work that no log, file or command shows are asked, never assumed; a question carried over from another chat or a prompt is rechecked against what can be read before it is asked.
+- The sorting tunes itself from my answers: the answer log records each question's kind and what I picked, and the weekly tune-up counts it by kind; a kind where I take the recommendation nearly every time changes route in the rules file, its answer recorded as a skill default or a ruling; a kind of `not approved` choice I overturn becomes an ask; a question I call unnecessary is a correction (the correction rule). The `ai-maintainer` agent's question review does the counting, spot-checks a sample of Record only choices (a list never overturned may only be rubber-stamped), and proposes the changes.
+- When questions come in batches, put as many in each as fit and label each "batch N of M".
+- When research or an established standard settles a choice, decide it (Review later) and add each topic with its references to the wiki inbox ("Adopted research" in `knowledge-layout.md`) so I can learn the area later; ask one by one only for a kind the rules file routes to Ask now, showing the taste of a whole experience (how it looks or moves) as a picture or a clickable sketch. If an answer could match two labelled questions, ask.
+- Sources: one-way and two-way doors (https://aws.amazon.com/smart-business/resources-for-smb/day-1-culture), Levels of Autonomy for AI Agents, level 4 (https://arxiv.org/html/2506.12469v1), "every page should be actionable" (https://sre.google/sre-book/monitoring-distributed-systems), approval fatigue (https://www.anthropic.com/engineering/claude-code-sandboxing).

@@ -26,4 +26,4 @@ Run `chezmoi execute-template` and `chezmoi apply --dry-run` for read-only valid
 
 Scope `apply` and `apply --dry-run` to the paths you changed: a full-tree dry run has hung past 60 s. When a target changed since chezmoi last wrote it, `apply` asks on /dev/tty, which `</dev/null` does not stop and a pipe hides: diff that target first, then `--force` that one file.
 
-The source for `~/.copilot` is `private_dot_copilot`: a `dot_copilot` folder made `apply` refuse everything ("inconsistent state"). Applying a file in a new folder needs the folder's target too.
+The source for `~/.copilot` is `private_dot_copilot`: a `dot_copilot` folder made `apply` refuse everything ("inconsistent state"). Applying a file in a new folder needs the folder's target too. `chezmoi apply --dry-run` still runs the source's auto-commit, and `chezmoi diff` through its pager drops the diff headers, so a search for them looks clean. A skill installed from another repository is changed there, not here.

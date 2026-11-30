@@ -53,6 +53,10 @@ A decision note uses MADR's sections: context, decision, why (with the options p
 
 **Postmortem option.** For an event that is an incident, the agent offers Google SRE's postmortem template instead of the short event note when the incident meets any of the common postmortem triggers: user-visible downtime or degradation beyond a threshold, data loss of any kind, on-call intervention (rollback, rerouting traffic), resolution time above a threshold, or a monitoring failure, usually meaning the incident was found by hand ([Google SRE book](https://sre.google/sre-book/postmortem-culture/)). Any stakeholder may also ask for one (same page). Otherwise the short event note is enough.
 
+## Adopted research
+
+When a design adopts research (a standard, a method, a paper), the file that uses it links to the source and to the research note, and a line naming it, what it is for and where it is used goes to the wiki inbox, so I can find it to learn from.
+
 ## The wiki is the front door
 
 The wiki is the one place where I get at least a high-level view of everything in my life (owner, 2026-11-02). Every project, area and system I have (an application such as AMC, the skills and knowledge set-up, a home, a health topic) has a summary note in the wiki that reads on its own: what it is, where it stands, the key decisions and what comes next, with links to the full detail wherever it lives (a repository's `docs/` and `research/`, the dotfiles' skills and knowledge master, the work knowledge repository).
