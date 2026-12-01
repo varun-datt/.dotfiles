@@ -1,29 +1,45 @@
 {{ if eq .chezmoi.os "windows" -}}
 #!/usr/bin/env pwsh
 
-# hash: {{ printf "mise=%s;bat=Catppuccin Mocha;ssh=ed25519" (include "dot_config/mise/config.toml" | sha256sum) | sha256sum }}
+# hash: {{ printf "mise=%s;bat=Catppuccin Mocha;ssh=ed25519" (includeTemplate "dot_config/mise/config.toml.tmpl" . | sha256sum) | sha256sum }}
 
 $ErrorActionPreference = 'Stop'
 
+$failed = [System.Collections.Generic.List[string]]::new()
+function Invoke-Step {
+  param(
+    [Parameter(Mandatory)] [string]$Name,
+    [Parameter(Mandatory)] [scriptblock]$Action
+  )
+  try {
+    & $Action
+  } catch {
+    $failed.Add($Name)
+    Write-Warning "$Name failed: $($_.Exception.Message)"
+  }
+}
+
 # Tools via mise (~/.config/mise/config.toml)
 if (Get-Command mise -ErrorAction SilentlyContinue) {
-  & {
+  Invoke-Step 'mise tools (mise install)' {
     $ErrorActionPreference = 'Continue'
     mise install -y 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "'mise install' exited $LASTEXITCODE" }
   }
-  if ($LASTEXITCODE -ne 0) { Write-Warning "'mise install' failed (exit $LASTEXITCODE)." }
 }
 
 # bat Catppuccin Mocha theme
 if (Get-Command bat -ErrorAction SilentlyContinue) {
-  $batThemesDir = Join-Path (bat --config-dir) 'themes'
-  $batTheme = Join-Path $batThemesDir 'Catppuccin Mocha.tmTheme'
-  if (-not (Test-Path $batTheme)) {
-    New-Item -ItemType Directory -Force -Path $batThemesDir | Out-Null
-    Invoke-WebRequest -UseBasicParsing `
-      -Uri 'https://github.com/catppuccin/bat/raw/main/themes/Catppuccin%20Mocha.tmTheme' `
-      -OutFile $batTheme
-    bat cache --build
+  Invoke-Step 'bat theme' {
+    $batThemesDir = Join-Path (bat --config-dir) 'themes'
+    $batTheme = Join-Path $batThemesDir 'Catppuccin Mocha.tmTheme'
+    if (-not (Test-Path $batTheme)) {
+      New-Item -ItemType Directory -Force -Path $batThemesDir | Out-Null
+      Invoke-WebRequest -UseBasicParsing `
+        -Uri 'https://github.com/catppuccin/bat/raw/main/themes/Catppuccin%20Mocha.tmTheme' `
+        -OutFile $batTheme
+      bat cache --build
+    }
   }
 }
 
@@ -42,5 +58,11 @@ function New-SshKey {
   }
 }
 
-New-SshKey -KeyPath "{{ .sshKey | replace "~" "$HOME" }}" -Comment $env:COMPUTERNAME
+Invoke-Step 'SSH key' { New-SshKey -KeyPath "{{ .sshKey | replace "~" "$HOME" }}" -Comment $env:COMPUTERNAME }
+
+if ($failed.Count -gt 0) {
+  Write-Host 'Setup steps that failed (the next chezmoi apply retries them):'
+  $failed | ForEach-Object { Write-Host "  - $_" }
+  exit 1
+}
 {{ end -}}

@@ -11,6 +11,8 @@ sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply https://github.com/varun-da
 
 This installs chezmoi, then applies configs, installs packages, and runs setup scripts for the current OS.
 
+A failed setup step, such as a download on a flaky network or VPN, does not stop the rest: the shared setup scripts (`run_onchange_after_setup.sh`, `run_onchange_after_tools.ps1`) run every step, then list the failed ones and exit with an error. chezmoi records a `run_onchange_` script only when it succeeds, so the next apply retries it.
+
 ## Overview
 
 - **Manager:** [chezmoi](https://www.chezmoi.io/) ([daily ops](https://www.chezmoi.io/user-guide/daily-operations/)).
@@ -62,6 +64,7 @@ Personal, global [Agent Skills](https://agentskills.io/) (portable `SKILL.md` wo
 
 ## Shells & tools
 
+- **mise tools:** [`dotfiles/dot_config/mise/config.toml.tmpl`](dotfiles/dot_config/mise/config.toml.tmpl) lists the global tools. Java 17 and Maven install only on a work Mac (`workEnabled` + darwin), the one machine that uses them.
 - **PATH (all shells):** the PATH logic lives in one POSIX snippet, [`dotfiles/dot_config/shell/path.sh`](dotfiles/dot_config/shell/path.sh) (precedence, left wins: mise shims → `~/.local/bin` → Homebrew GNU keg `gnubin` on macOS → Homebrew → inherited). It is sourced by zsh ([`dot_zshenv`](dotfiles/dot_zshenv)), bash login ([`dot_bash_profile`](dotfiles/dot_bash_profile) → [`dot_profile`](dotfiles/dot_profile)) and non-login bash ([`dot_bashrc`](dotfiles/dot_bashrc)), so AI agents and non-interactive scripts resolve mise-managed tools without an interactive `mise activate`. Do not duplicate PATH in the rc files themselves. fish keeps its own PATH in [`config.fish.tmpl`](dotfiles/dot_config/private_fish/config.fish.tmpl) (shims outside its interactive guard) and does **not** prepend GNU `gnubin`. `~/.zshenv`/`~/.profile`/`~/.bashrc` must stay in `$HOME` (no XDG location), so keeping the real logic under `~/.config/shell/` is the XDG-friendly split.
 - **Copilot CLI:** `copilot` is wrapped in interactive fish and in [`dot_zshrc`](dotfiles/dot_zshrc) to set `SKILL_CHAR_BUDGET=30000`, so the CLI describes more skills instead of only naming them. Scripts and orchestrated runs keep the default budget and its lower cost: zsh reads `~/.zshrc` only when interactive, and the fish function checks `status is-interactive`.
 - **GNU userland (macOS):** Homebrew’s `coreutils`, `findutils`, `gnu-sed`, `gawk`, and `grep` install unprefixed names (`date`, `sed`, `find`, `awk`, `grep`, …) under each keg’s `libexec/gnubin`. Those dirs are prepended on Darwin in `path.sh` only (bash/zsh/agents) so they get GNU flags/behavior instead of BSD `/usr/bin`. Interactive fish stays on the stock macOS/Homebrew names. Intel Homebrew (`/usr/local/opt`) is checked as well as Apple Silicon (`/opt/homebrew/opt`). Linux already is GNU; no extra PATH. Optional siblings (`gnu-tar`, `make`) are not installed unless a formula needs them.
