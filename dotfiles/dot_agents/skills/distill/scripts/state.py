@@ -5,6 +5,9 @@
   state.py hash FILE                     print the token to pass to write
   state.py write FILE --expect TOKEN     replace FILE with stdin, refused if FILE changed since TOKEN;
                                          committed when it lies in ~/.agents/state and that is a git repo
+  state.py replace FILE --old TEXT [--new TEXT]
+                                         replace the one place TEXT occurs (stdin when --new is left out);
+                                         --line makes TEXT the start of the one whole line to replace
 """
 
 import argparse
@@ -115,6 +118,26 @@ def write(file, expect, content):
     return 0
 
 
+def replace(file, old, new, line):
+    path = Path(os.path.realpath(file))
+    data = path.read_bytes()
+    expect = hashlib.sha256(data).hexdigest()
+    text = data.decode("utf-8")
+    if line:
+        spans = [m.span() for m in re.finditer(rf"^[ \t]*{re.escape(old)}[^\n]*", text, re.M)]
+    else:
+        spans = [m.span() for m in re.finditer(re.escape(old), text)]
+    if len(spans) != 1:
+        what = "a line starting with" if line else "the text"
+        print(f"{file}: refused, {what} {old!r} occurs {len(spans)} times, not once", file=sys.stderr)
+        return 5
+    a, b = spans[0]
+    rc = write(file, expect, text[:a] + new + text[b:])
+    if rc == 0:
+        print(f"{file}: replaced 1 {'line' if line else 'place'}")
+    return rc
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -123,12 +146,20 @@ def main(argv=None):
     w = sub.add_parser("write")
     w.add_argument("file")
     w.add_argument("--expect", required=True)
+    r = sub.add_parser("replace")
+    r.add_argument("file")
+    r.add_argument("--old", required=True)
+    r.add_argument("--new")
+    r.add_argument("--line", action="store_true")
     args = parser.parse_args(argv)
     if args.cmd == "check":
         return check(args.files)
     if args.cmd == "hash":
         print(token(Path(args.file)))
         return 0
+    if args.cmd == "replace":
+        new = args.new if args.new is not None else sys.stdin.read().rstrip("\n")
+        return replace(args.file, args.old, new, args.line)
     return write(args.file, args.expect, sys.stdin.read())
 
 

@@ -66,6 +66,20 @@ class StateTest(unittest.TestCase):
         self.file.write_text(CURRENT + "- [ ] 2026-11-20 renew the token\n")
         self.assertEqual(run(["check", str(self.file)]), (0, ""))
 
+    def test_replace_changes_the_one_place(self):
+        self.assertEqual(run(["replace", str(self.file), "--old", "Decide X", "--new", "Decide Z"]), (0, ""))
+        self.assertEqual(self.file.read_text(), CURRENT.replace("Decide X", "Decide Z"))
+
+    def test_replace_line_swaps_the_whole_line_from_stdin(self):
+        rc, _ = run(["replace", str(self.file), "--line", "--old", "- Status:"], "- Status: moved on.\n")
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.file.read_text(), CURRENT.replace("- Status: works; settled on 2026-11-01 for the reason Y.", "- Status: moved on."))
+
+    def test_replace_refuses_missing_or_repeated_text(self):
+        self.assertIn("occurs 0 times", run(["replace", str(self.file), "--old", "nowhere", "--new", "x"])[1])
+        self.assertIn("occurs 2 times", run(["replace", str(self.file), "--old", "Topic", "--new", "x"])[1])
+        self.assertEqual(self.file.read_text(), CURRENT)
+
     def test_review_line_naming_no_choice_is_refused(self):
         t = state.token(self.file)
         new = CURRENT + "- [ ] Review the not-approved choices in chat 8cc27529's final report.\n"
