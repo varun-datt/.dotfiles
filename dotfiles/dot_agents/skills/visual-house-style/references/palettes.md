@@ -11,7 +11,7 @@ The user's taste, in their words (2026-11-12, choosing a theme for the AMC plan 
 
 Source of the tokens, the products each follows and their contrast ratios:
 agent-mission-control `research/2026-11-12-themes-round-2.md`; working CSS in
-`scripts/plan-view/page.css` there.
+`scripts/plan-view/page.css` there, in its git history before AMC-240 (commit 4b5de28d).
 
 Rules that hold for all three:
 
