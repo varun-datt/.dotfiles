@@ -20,6 +20,8 @@ Look at the rendered result before calling it done. Commands are for macOS.
 3. Look for text cut off at a figure's edge, labels that overlap, and anything that breaks the
    legend.
 
+4. For a pass that changes several things, list each change and name the view that shows it; the pass is done only when every change shows in its view.
+
 ## Traps
 
 - Quick Look thumbnails (`qlmanage -t`) show only the top of a page, so a clean thumbnail says

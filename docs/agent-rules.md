@@ -31,6 +31,10 @@ Read before handing work to a subagent.
 - **Check its tools too:** a subagent can see a skill listed yet lack the tool the skill needs. One had no terminal, so it couldn't run a CLI-backed skill like `tvly`. Run those from the main session, or name the tool in the prompt and confirm it's available.
 - Unless each subagent is known to have its own shell, assume they share yours: only one may run commands at a time.
 
+## Viewing images
+
+- Only the latest image result stays readable; an earlier one comes back as omitted. View one image per call, write down what it shows before the next view, and treat an omitted result as never seen: no observation or figure from it.
+
 ## Asking
 
 The rest of the instructions' "Deciding whether to ask" and "Asking me to decide". The question and reply hooks (`~/.agents/hooks/question-rules.py`, `reply-rules.py`) enforce the route, the kind's opening line and test, the table, the batch label, the recommended mark, and refuse asks in the reply's text and yes/no confirmations.
