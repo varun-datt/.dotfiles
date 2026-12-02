@@ -4,6 +4,8 @@
 Usage:
     python3 debt.py add <repo> --area A --grade Blocker|Major|Minor --file PATH --scenario "one line" --source ROUND --minutes N [--follow-up]
                     [--why "age=New; phaseInjected=build; phaseShouldHaveCaught=test; qualifier=Missing; missing=<words>"]
+                    [--new-list]   start the register when it does not exist; only a repository with no backlog keeps one,
+                                   and add refuses a missing register without it (a backlog takes debt as items labelled debt)
     python3 debt.py list <repo> [--open|--all|--follow-up]      the table's rows (default: open ones)
                     [--tests "<file> > <title>" ...]
     python3 debt.py tests <repo> TD-<n> --tests "<file> > <title>" ...   set the tests a row names, replacing any it named
@@ -227,6 +229,9 @@ def cmd_add(a):
         raise Refused('--minutes must be 1 or more')
     if a.grade == 'Blocker' and not a.follow_up:
         raise Refused('a Blocker goes in only with --follow-up, so the owner looks at it after the run')
+    if not a.new_list and not os.path.lexists(os.path.join(repo, REGISTER)):
+        raise Refused(f'{REGISTER} does not exist: a repository with a backlog records the finding as a backlog item '
+                      'labelled debt; start a list with --new-list only in one with no backlog')
 
     def add(reg):
         row = {'Id': f'TD-{reg.next_id}', 'Date': today(), **fields, 'Minutes': str(a.minutes),
@@ -430,6 +435,8 @@ def parser():
     p.add_argument('--why', help='why a Blocker or Major got in: "age=..; phaseInjected=..; phaseShouldHaveCaught=..; '
                    'qualifier=..; missing=<words>", kept at the end of the Scenario cell')
     p.add_argument('--tests', action='append', help='"<file> > <title>" of a test the row is about; repeat for more')
+    p.add_argument('--new-list', action='store_true',
+                   help='start docs/tech-debt.md when it does not exist, only in a repository with no backlog')
     p.set_defaults(fn=cmd_add)
     p = sub.add_parser('tests', help='set the tests a row names, replacing any it named')
     p.add_argument('repo')

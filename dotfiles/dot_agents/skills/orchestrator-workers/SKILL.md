@@ -140,13 +140,16 @@ task -> worker -> grade report -> ONE review -> rulings: each Blocker or Major f
   Blocker or Major is fixed now only when it would harm the owner once merged (data lost, a security
   hole, credits wasted, a flow the owner uses broken) or a planned item builds on the broken code; its
   WHY NOW line says which, and `brief.py` refuses a fix round without one. Every other finding goes to
-  debt, where repeats show patterns; Minor always does: one line on the repository's `docs/tech-debt.md`.
+  debt, where repeats show patterns; Minor always does: one line on the repository's `docs/tech-debt.md`,
+  or, in a repository with a backlog, a backlog item labelled `debt`.
 - The orchestrator accepts or rejects each finding, with a reason.
 - **Research learnings travel**: after merging a research proposal, the
   orchestrator adds a one-line pointer to each item its "Helps other items" list names, at the
   level it names; user-level changes (instructions, skills, the wiki) are proposed to the owner
   first.
-- **Tech debt** (`scripts/debt.py`, one `docs/tech-debt.md` per repository): the orchestrator adds a
+- **Tech debt** (`scripts/debt.py`, one `docs/tech-debt.md` per repository that has no backlog; a
+  repository with a backlog takes debt as items labelled `debt`, and `debt.py add` refuses a missing
+  register unless `--new-list` starts one): the orchestrator adds a
   row for each Minor finding and each Major the owner merged as a known gap. A brief that touches a
   listed file names its rows (`debt.py for-files <repo> <paths>`) and fixes those under about 15
   minutes: its `TECH DEBT:` line lists the ids it fixes with their lines, or says why not, and

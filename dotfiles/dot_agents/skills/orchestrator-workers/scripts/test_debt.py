@@ -18,7 +18,9 @@ class DebtTest(unittest.TestCase):
         open(os.path.join(self.repo, 'src', 'host', 'a.ts'), 'w').close()
         self.reg = os.path.join(self.repo, 'docs', 'tech-debt.md')
 
-    def cli(self, *args, ok=True):
+    def cli(self, *args, ok=True, new_list=True):
+        if args[0] == 'add' and new_list:
+            args = (*args, '--new-list')
         p = subprocess.run([sys.executable, '-B', SCRIPT, *args], capture_output=True, text=True, stdin=subprocess.DEVNULL)
         if ok:
             self.assertEqual(p.returncode, 0, p.stderr)
@@ -48,6 +50,15 @@ class DebtTest(unittest.TestCase):
         self.assertTrue(text.startswith('# Tech debt\n'))
         self.assertIn('| Id | Date | Area | Grade | File | Scenario | Source | Minutes | Status |', text)
         self.assertIn(f'| TD-1 | {TODAY} | host-io | Minor | src/host/a.ts | a stale cache shows old names | item-review | 10 | open |', text)
+
+    def test_add_refuses_to_start_a_list_unless_asked(self):
+        args = ['add', self.repo, '--area', 'a', '--grade', 'Minor', '--file', 'src/host/a.ts', '--scenario', 's',
+                '--source', 'r', '--minutes', '5']
+        p = self.cli(*args, ok=False, new_list=False)
+        self.assertIn('backlog item labelled debt', p.stderr)
+        self.assertFalse(os.path.exists(self.reg))
+        self.add()
+        self.assertIn('added TD-2', self.cli(*args, new_list=False).stdout)
 
     def test_two_adds_get_consecutive_ids(self):
         self.add()
