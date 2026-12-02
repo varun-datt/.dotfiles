@@ -17,7 +17,8 @@ OPENING = re.compile(r"^[^\S\n]*Ask now:[^\S\n]*(?P<kind>[^.\n]+?)[^\S\n]*(?:\.|
 BATCH = re.compile(r"\bbatch \d+ of \d+\b", re.I)
 RECOMMENDED = re.compile(r"\brecommended\b", re.I)
 TABLE = re.compile(r"^\s*\|.*\|\s*$\n^\s*\|[\s:|-]*-[\s:|-]*\|\s*$", re.M)
-OPEN_BOX = re.compile(r"^\W*anything off\W*$", re.I)
+OPEN_BOX = re.compile(r"^\W*anything off\W*(?:optional\W*)?$", re.I)
+ASK_AGAIN = "Fix it and ask again; never decide it instead because of this refusal"
 LOG = os.path.expanduser("~/.local/state/agent-hooks/question-answers.jsonl")
 
 
@@ -106,11 +107,12 @@ def judge(q, rules):
                 "with an optional Anything off box instead"]
     m = OPENING.search(q["text"])
     if not m:
-        return [f"{name} names no kind. Find its kind in {SHOWN}; if none applies, decide it and record it"]
+        return [f"{name} names no kind. Find its kind in {SHOWN} and ask again with it; decide it yourself only when "
+                "that kind's route says so or none applies"]
     kind = rules["by_name"].get(norm(m.group("kind")))
     if kind is None:
-        return [f"{name} names a kind that is not in {SHOWN}. Find its kind there; if none applies, decide it and "
-                "record it"]
+        return [f"{name} names a kind that is not in {SHOWN}. Find its kind there and ask again with it; decide it "
+                "yourself only when that kind's route says so or none applies"]
     if kind["route"] == "list":
         return [f"{name} is {kind['name']}, which is decided, not asked: decide it, build it, and list it in the final "
                 "report as not approved"]
@@ -121,7 +123,7 @@ def judge(q, rules):
         found.append(f"{name} does not show its kind's test: the kind's entry in {SHOWN} says what to show")
     if kind.get("table") and not TABLE.search(q["table_text"]):
         found.append(f"{name} has no table of what is being decided")
-    return found
+    return found + [ASK_AGAIN] if found else found
 
 
 def problems(questions, rules=None):

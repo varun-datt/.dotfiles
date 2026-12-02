@@ -95,10 +95,19 @@
       "sources": ["Bezos 2016", "Horvitz 1999"]
     },
     {
+      "id": "sets-aside-ruling",
+      "name": "setting aside one of the owner's rulings",
+      "route": "ask",
+      "test": "Would the step go against a rule the owner set (a ruling, an item's rule, a repository or skill rule the owner wrote) for this one case? Quote the rule and say why this case differs.",
+      "shows": "Ruling",
+      "table": false,
+      "sources": ["NIST AI RMF GOVERN 3.2", "Anthropic framework"]
+    },
+    {
       "id": "departs-default",
       "name": "a departure from a default or standard",
       "route": "list",
-      "test": "Name the skill default or standard it departs from, or the missing test or check that would catch it if wrong.",
+      "test": "Name the skill default or standard it departs from, or the missing test or check that would catch it if wrong. Going against a rule the owner set is 'setting aside one of the owner's rulings' instead.",
       "review_reasons": ["departs from", "expensive to find out"],
       "sources": ["OpenAI 4.3", "wiki review-and-memory criteria"]
     },
@@ -184,7 +193,7 @@
     {
       "what": "AMC's alerts",
       "routes": ["ask"],
-      "rule": "A desktop notice only while the owner is away and only for an ask: a question or approval waiting (needs you) or an error (a blocker). A finished turn is a silent notice. Everything else stays quiet in the app.",
+      "rule": "A desktop notice only while the owner is away and only for an ask: a question or approval waiting (needs you), an error (a blocker), or main's background full check failing on a commit it had not failed on before. A finished turn is a silent notice. Everything else stays quiet in the app.",
       "checked_by": "AMC's notification rules in the AMC repository (src/ui/notify.ts); AMC does not read this file yet"
     }
   ],

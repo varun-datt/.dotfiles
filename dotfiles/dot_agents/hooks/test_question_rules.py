@@ -67,9 +67,9 @@ def refused(out, text):
 
 class RulesFileTest(unittest.TestCase):
     def test_every_kind_is_routed_and_ask_kinds_say_what_to_show(self):
-        self.assertEqual(len(rules["kinds"]), 13)
-        self.assertEqual(len({k["id"] for k in rules["kinds"]}), 13)
-        self.assertEqual(len(rules["by_name"]), 14)
+        self.assertEqual(len(rules["kinds"]), 14)
+        self.assertEqual(len({k["id"] for k in rules["kinds"]}), 14)
+        self.assertEqual(len(rules["by_name"]), 15)
         for k in rules["kinds"]:
             self.assertIn(k["route"], rules["routes"], k["id"])
             if k["route"] == "ask":
@@ -145,6 +145,23 @@ class QuestionRulesTest(unittest.TestCase):
         fields = {"choice": choice(""), "off": OFF}
         self.assertEqual(ask_user(form(fields=fields)), {})
         self.assertTrue(refused(ask_user(form(fields=fields, required=["off"])), "always optional"))
+
+    def test_a_refusal_for_a_missing_or_unknown_kind_or_a_format_slip_says_ask_again_not_decide(self):
+        for message in ("Which do you want?" + TABLE, "Ask now: exception to the testing rule." + SETTLED + TABLE,
+                        "Ask now: a one-way door nothing settles." + TABLE):
+            out = reason(ask(question(message)))
+            self.assertIn("ask again", out)
+            self.assertNotIn("decide it and record it", out)
+
+    def test_an_anything_off_box_titled_optional_is_still_the_open_box(self):
+        off = {"type": "string", "title": "Anything off? (optional)"}
+        self.assertEqual(ask_user(form(fields={"choice": choice(""), "off": off})), {})
+
+    def test_setting_aside_a_ruling_is_asked_with_the_ruling_quoted(self):
+        kind = "Ask now: setting aside one of the owner's rulings."
+        ruling = "\nRuling: docs/testing.md says a flaky browser test is deleted; this one also covers pins."
+        self.assertEqual(ask(question(kind + ruling)), {})
+        self.assertTrue(refused(ask(question(kind + SETTLED)), "does not show"))
 
     def test_refuses_several_vs_code_questions_without_a_batch_label(self):
         self.assertTrue(refused(ask(question(header="a"), question(header="b")), "batch N of M"))
