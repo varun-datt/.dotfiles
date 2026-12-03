@@ -169,6 +169,9 @@ for each kind of repository: [references/backlog.md](references/backlog.md).
   the plan, and wait on it with `wait-exit --log L --budget <limit>`. When the wait stops over
   budget (exit 123), stop the command and change the method (fewer files or tests, a narrower
   range) or ask; never wait again on the same command unchanged.
+- Never hold a turn waiting on a pipeline, a build or someone's review: record the item as waiting
+  on it, take the next item, and check it with one quick poll between other calls or at the start
+  of a turn.
 - When a feature turns out to need an enabler (a fix, a spike, some debt), take the enabler next and
   re-forecast.
 - Carry each item to completion or to a blocker. An item is Done only when its stated targets
