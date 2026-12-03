@@ -97,6 +97,22 @@ its existing research folder, else `research/`); say which.
 Return the note's path and a summary of three lines at most. The caller checks the note against
 its question and the owner rules on it; there are no critique or fix rounds.
 
+## Product picks
+
+When the question is which product to buy, and it costs over about $50, is about safety or a
+child, or is installed or tied to an app, run seven checks and name in the answer each one
+skipped and why:
+
+1. Every current option: start from the whole field for the need (review roundups, the category's
+   main brands, launches in the last 12 months), not the models earlier research or the question
+   named; confirm each finalist is still made.
+2. Owner and community reviews (Reddit, owner forums, long-term reports), beside paid-review sites.
+3. A cheaper alternative of similar quality, and what the extra money buys.
+4. Price history and sale timing: the usual sale price, the low, and when the current sale ends.
+5. Fit with the place and the other things it works with (size, load, power, hub or app).
+6. Rebates (utility, maker, card).
+7. Return terms from the seller's own page, with the window and who pays shipping.
+
 ## Practices
 
 - Plan before delegating.
