@@ -34,8 +34,9 @@ skip step 3.
 - Before a caller starts several researchers at once, it runs
   `sh ~/.agents/skills/web-research/scripts/tvly-quota.sh` and tells the owner if fewer than about
   30 Tavily credits remain per researcher, because one shared quota ends every researcher's search
-  together. Each brief names the fallback for when `tvly` refuses: `curl` or the fetch tool for
-  pages, OpenAlex's API for papers, `gh api` for repositories. The script has read zero both
+  together. When `tvly` refuses, the researcher stops and the caller tells the owner, who may add
+  credit; `curl`, the fetch tool or OpenAlex's API are used only after the owner's yes, and `gh
+  api` only for a repository's own files. The script has read zero both
   before searches were refused and after they worked: a refused call, not the script, shows the
   quota is gone.
 - Primary sources first: official docs, source code, specs, changelogs, first-party APIs and the
