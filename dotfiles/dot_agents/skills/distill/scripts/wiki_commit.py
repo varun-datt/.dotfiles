@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Commit the notes a session added or changed in the wiki, by the wiki's own commit rule.
 
-  wiki_commit.py PATH... -m MESSAGE [--root DIR]
+  wiki_commit.py PATH... -m MESSAGE [-m BODY]... [--root DIR]
 
 Commits only PATH (git commit --only), locally, with the pre-commit hook on, after the
 wiki's scripts/vault_validator.py shows no error in those paths. A PATH may be a folder.
@@ -39,7 +39,7 @@ def validator_errors(root, rels):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("paths", nargs="+")
-    ap.add_argument("-m", "--message", required=True)
+    ap.add_argument("-m", "--message", required=True, action="append")
     ap.add_argument("--root", default=str(DEFAULT_ROOT))
     args = ap.parse_args(argv)
 
@@ -94,7 +94,8 @@ def main(argv=None):
     if added.returncode:
         print(added.stderr, end="", file=sys.stderr)
         return added.returncode
-    done = git("commit", "--only", "-m", args.message, "--", *rels, *(rel for _, rel in gone))
+    messages = [arg for m in args.message for arg in ("-m", m)]
+    done = git("commit", "--only", *messages, "--", *rels, *(rel for _, rel in gone))
     print(done.stdout, end="")
     print(done.stderr, end="", file=sys.stderr)
     return done.returncode

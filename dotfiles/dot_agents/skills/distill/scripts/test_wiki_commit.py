@@ -57,6 +57,12 @@ class WikiCommitTest(unittest.TestCase):
         self.assertIn("00-inbox/mine.md", git(self.root, "show", "--name-only", "--format=", "HEAD"))
         self.assertEqual(self.status(), " M 00-inbox/old.md\n?? 00-inbox/theirs.md\n")
 
+    def test_repeated_message_keeps_subject_and_body(self):
+        (self.root / "00-inbox" / "mine.md").write_text("mine\n")
+        rc, _ = self.run_main("00-inbox/mine.md", "-m", "docs: mine", "-m", "Body line.")
+        self.assertEqual(rc, 0)
+        self.assertEqual(git(self.root, "log", "-1", "--format=%B").strip(), "docs: mine\n\nBody line.")
+
     def test_absolute_path_inside_the_wiki(self):
         (self.root / "00-inbox" / "mine.md").write_text("mine\n")
         rc, _ = self.run_main(str(self.root / "00-inbox" / "mine.md"), "-m", "docs: mine")
