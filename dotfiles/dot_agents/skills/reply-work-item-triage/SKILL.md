@@ -10,7 +10,7 @@ Write the reply in this shape, in this order. The first paragraph is the answer,
 
 The answer: the likely cause and how badly it hurts, in one or two sentences.
 
-**Needs you** — only when something does: a decision, a blocker, a step only the owner can take. Each on its own line.
+**Needs you** — only when something does: a decision, a blocker, a step only the owner can take. Each on its own line. Each decision or blocker is asked through the chat's question tool before the turn ends; here it gets one line naming that question.
 
 **Likely cause** — where the fault most likely sits, and why, with the files and lines that point to it.
 

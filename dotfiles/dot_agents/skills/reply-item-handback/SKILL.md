@@ -10,7 +10,7 @@ Write the reply in this shape, in this order. The first paragraph is the answer,
 
 The answer: the item's outcome in one or two sentences, naming the item: merged (quote the merge tool's outcome word for word), set To try, or stopped, and why.
 
-**Needs you** — only when something does: the try's numbered steps, each from a walk of the same path; a decision; a blocker.
+**Needs you** — only when something does: the try's numbered steps, each from a walk of the same path; a decision; a blocker. Each decision or blocker is asked through the chat's question tool before the turn ends; here it gets one line naming that question.
 
 **What changed** — each product change on its own line, starting with its label in bold (In your <product>; Built, needs an upgrade; In main, nothing to install; On a branch, not merged; Scratch only; Recorded only), with a link to it.
 

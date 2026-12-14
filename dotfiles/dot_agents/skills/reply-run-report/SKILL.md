@@ -10,7 +10,7 @@ Write the reply in this shape, in this order. The first paragraph is the answer,
 
 The answer: what the run finished and what stopped it, in one or two sentences, with the verdict in a few words: whether its credits were worth what they bought.
 
-**Needs you** — only when something does: first each pattern to discuss (work that wasted credits or repeated itself), then decisions, blockers and tries, each try with its numbered steps.
+**Needs you** — only when something does: first each pattern to discuss (work that wasted credits or repeated itself), then decisions, blockers and tries, each try with its numbered steps. Each decision or blocker is asked through the chat's question tool before the turn ends; here it gets one line naming that question.
 
 **Progress** — a table with one row per milestone, plus Later for items with none, and a row for each piece of work outside the plan (method fixes, tooling) saying what it bought. Columns: items done, partly done, open and set aside; the share of its work remaining; what this run and its workers completed or advanced. A total row gives the share of the whole plan done before and after the run. Items are weighted by size, and the table says the sizes are judged. A run with no milestones uses its plan's groups or items as rows.
 
