@@ -16,7 +16,7 @@ TRY_NO_STEPS = ("**On a branch, not merged:** paths shown one way (AMC-287).\n\n
                 "- You try AMC-287 (paths shown one way) and press Merge.")
 NO_NEXT = "Both done.\n\n**In your instructions:** facts a log shows are stated, not asked."
 FIRST_PERSON = ("I've recorded your answers. AMC-291 waits on AMC-289.\n\n**Recorded only:** two items.\n\n"
-                "**Next:** you rule.\n\nEverything we discussed is done or recorded where it belongs.")
+                "**Next:** you rule.\n\nEverything in this session is done or recorded where it belongs.")
 NOTHING_TO_INSTALL = "**In main, nothing to install:** \"Merged into main; no new version (no release note).\" Tests only."
 
 
@@ -66,7 +66,7 @@ class ReplyRules(unittest.TestCase):
 
     def test_a_try_with_numbered_steps_and_a_full_close_pass(self):
         reply = ("**On a branch, not merged:** paths shown one way (AMC-287). It waits for your try:\n\n1. Open AMC.\n"
-                 "2. Start a chat.\n\n**Next:** you try it.\n\nEverything we discussed is done or recorded where it belongs.")
+                 "2. Start a chat.\n\n**Next:** you try it.\n\nEverything in this session is done or recorded where it belongs.")
         self.assertIsNone(self.stop(user(), said(reply)))
         self.assertEqual(self.runs()[-1]["outcome"], "pass")
 

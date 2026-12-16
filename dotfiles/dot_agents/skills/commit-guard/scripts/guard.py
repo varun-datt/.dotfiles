@@ -7,7 +7,7 @@
 
 Usage:
     guard.py [--staged] [--config PATH]      check the staged changes (what a pre-commit hook runs)
-    guard.py --files FILE...                 check whole files instead
+    guard.py --files FILE...                 check whole files instead, secret scan included
 
 The block lists live outside every repository, in $COMMIT_GUARD_CONFIG or
 ~/.config/commit-guard/config.json:
@@ -100,7 +100,7 @@ def findings(lines, rules):
                 break
 
 
-def gitleaks():
+def gitleaks(files=None):
     run = lambda cmd: subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL)
     cmd = None
     exe = shutil.which("gitleaks")
@@ -111,11 +111,12 @@ def gitleaks():
         cmd = ["mise", "x", f"gitleaks@{v[1]}", "--", "gitleaks"] if len(v) >= 2 else None
     if not cmd:
         return "gitleaks is not installed (mise use -g gitleaks)"
-    r = run([*cmd, "git", "--staged", "--redact", "--no-banner", "--log-level", "warn"])
-    if r.returncode == 0:
-        return None
-    last = (r.stderr or r.stdout).strip().splitlines()[-1:] or ["no output"]
-    return f"gitleaks refused the staged changes (exit {r.returncode}): {last[0][:200]}"
+    for what, scan in [(p, ["dir", p]) for p in files] if files else [("the staged changes", ["git", "--staged"])]:
+        r = run([*cmd, *scan, "--redact", "--no-banner", "--log-level", "warn"])
+        if r.returncode:
+            last = (r.stderr or r.stdout).strip().splitlines()[-1:] or ["no output"]
+            return f"gitleaks refused {what} (exit {r.returncode}): {last[0][:200]}"
+    return None
 
 
 def main(argv=None):
@@ -134,7 +135,7 @@ def main(argv=None):
     found = list(findings(file_lines(a.files) if a.files else staged_lines(), rules))
     for path, line, kind in found:
         print(f"commit-guard: {path}:{line} matches a {kind}", file=sys.stderr)
-    problem = None if a.files or not cfg.get("gitleaks", True) else gitleaks()
+    problem = gitleaks(a.files) if cfg.get("gitleaks", True) else None
     if problem:
         print(f"commit-guard: {problem}", file=sys.stderr)
     if found:

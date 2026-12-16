@@ -95,7 +95,7 @@ True for this repository but unsafe to commit there (private, employer or person
 
 ## 5. Capture personal and generic items
 
-1. Run the redaction and secret checks the user's instructions name on every line first. A line that fails is dropped and reported, never captured.
+1. Write the candidate lines to a scratch file, run `python3 ~/.agents/skills/commit-guard/scripts/guard.py --files <paths>` on it (redaction lists and secret scan), then delete the file; capture happens only on exit 0. On any other exit the flagged lines, or every line when the scan could not run, are dropped and reported, never captured.
 2. Append each line with the wiki's own command: `make -C ~/sandbox/wiki capture M="<line>"`. One line per item: `[distill <mode> <date and time>] <kind>: <claim> (why: <reason>; source: <repository alias>, <path, commit or URL>) #distilled`.
 3. Write the raw line before any rewording, and report the path the command prints. Do not file into wiki notes; its triage files the inbox later. Commit the capture file with `python3 ~/.agents/skills/distill/scripts/wiki_commit.py <path> -m "docs(inbox): <what>"`, which runs the wiki's validator on it and commits only it.
 4. If the wiki is missing, append the same lines to `~/.agents/state/<workspace>/distilled-personal.md` and say so.

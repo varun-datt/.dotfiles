@@ -1,7 +1,7 @@
 # Keeping a backlog
 
 The standard for recording, closing and reviewing work to do, in any repository. Research behind
-it, in `~/sandbox/personal/agent-mission-control/research/`: `2026-11-20-backlog-practice-single-repo.md`
+it, in `~/sandbox/wiki/10-projects/amc-v1/research/`: `2026-11-20-backlog-practice-single-repo.md`
 (31 sources), `2026-11-20-backlog-practice-by-repo-type.md` (27 sources), and
 `2026-11-20-backlog-analysis.md` (AMC's backlog measured against them).
 

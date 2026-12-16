@@ -21,16 +21,12 @@ ASK = re.compile(r"\byou decide\b|\bsay whether\b|\blet me know\b|\bwould you li
                  r"\bshould (?:I|this chat|it|we)\b[^.\n]*\?|\bwhich (?:one|option|do you)\b[^.\n]*\?|"
                  r"\btell me (?:which|whether|if)\b|\bconfirm (?:whether|if)\b", re.I)
 NEXT = re.compile(r"^\W*Next:?\W", re.M)
-OPEN = re.compile(r"still open|everything we discussed is done", re.I)
+OPEN = re.compile(r"still open|everything in this session is done", re.I)
 NOT_APPROVED = re.compile(r"\bnot approved\b", re.I)
 NOTHING = re.compile(r"\bnothing\b[^.\n]*\bnot approved\b|\bno\b[^.\n]{0,20}\bnot approved\b", re.I)
 
 
-CLOSING = re.compile(r"Everything we discussed is done or recorded where it belongs[^.\n]*\.?", re.I)
-
-
 def prose(text):
-    text = CLOSING.sub(" ", text)
     text = re.sub(r"```.*?```", " ", text, flags=re.S)
     text = re.sub(r"`[^`\n]*`", " ", text)
     text = re.sub(r"\]\([^)]*\)", "]", text)

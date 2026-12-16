@@ -1,4 +1,4 @@
-import contextlib, io, json, os, subprocess, sys, tempfile, unittest
+import contextlib, io, json, os, subprocess, sys, tempfile, unittest, unittest.mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -87,6 +87,46 @@ class Guard(unittest.TestCase):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             self.assertEqual(guard.main(["--staged", "--config", os.path.join(self.tmp.name, "absent.json")]), 2)
+
+    def scan_files(self, results, installed=True):
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            code = results.pop(0) if cmd[1:2] == ["dir"] else 0
+            return subprocess.CompletedProcess(cmd, code, "", "leak found" if code else "")
+
+        with open(self.config) as f:
+            cfg = json.load(f)
+        cfg["gitleaks"] = True
+        with open(self.config, "w") as f:
+            json.dump(cfg, f)
+        paths = []
+        for name in ("a.md", "b.md"):
+            with open(name, "w") as f:
+                f.write("fine\n")
+            paths.append(os.path.abspath(name))
+        err = io.StringIO()
+        with unittest.mock.patch.object(guard.subprocess, "run", fake_run), \
+                unittest.mock.patch.object(guard.shutil, "which", lambda n: "/bin/gitleaks" if installed and n == "gitleaks" else None), \
+                contextlib.redirect_stderr(err):
+            code = guard.main(["--files", *paths, "--config", self.config])
+        return code, err.getvalue(), [c for c in calls if c[1:2] == ["dir"]], paths
+
+    def test_files_mode_scans_each_file_for_secrets(self):
+        code, err, scans, paths = self.scan_files([0, 0])
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual([c[2] for c in scans], paths)
+
+    def test_files_mode_fails_when_gitleaks_finds_a_secret(self):
+        code, err, scans, paths = self.scan_files([0, 1])
+        self.assertEqual(code, 1)
+        self.assertIn(f"gitleaks refused {paths[1]}", err)
+
+    def test_files_mode_fails_when_gitleaks_is_missing(self):
+        code, err, scans, _ = self.scan_files([], installed=False)
+        self.assertEqual((code, scans), (1, []))
+        self.assertIn("gitleaks is not installed", err)
 
 
 if __name__ == "__main__":

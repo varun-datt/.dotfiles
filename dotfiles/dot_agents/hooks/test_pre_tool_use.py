@@ -45,6 +45,28 @@ class PreToolUseTest(unittest.TestCase):
             hook.CHECKS[2] = saved
         self.assertEqual([(r["check"], r["outcome"]) for r in runs()], [("gated-steps", "error")])
 
+    def test_a_check_that_fails_to_import_does_not_stop_the_others(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, "boom.py"), "w") as f:
+                f.write("raise RuntimeError('boom')\n")
+            with open(os.path.join(folder, "fine.py"), "w") as f:
+                f.write("def decide(event):\n    return {}\n")
+            saved = hook.HERE
+            hook.HERE = folder
+            try:
+                loaded = hook.load_all(("boom", "fine"))
+            finally:
+                hook.HERE = saved
+        self.assertIsNone(loaded[0])
+        self.assertEqual(loaded[1].decide({}), {})
+        self.assertEqual([(r["check"], r["outcome"]) for r in runs()], [("boom", "error")])
+        saved = hook.CHECKS[2]
+        hook.CHECKS[2] = None
+        try:
+            self.assertEqual(terminal("git commit --no-verify -m x").get("permissionDecision"), "deny")
+        finally:
+            hook.CHECKS[2] = saved
+
     def test_refuses_a_question_with_code_formatting(self):
         out = hook.decide({"toolName": "vscode_askQuestions", "toolArgs": {"questions": [{"question": "Run `npm test`?"}]}})
         self.assertEqual(out.get("permissionDecision"), "deny")

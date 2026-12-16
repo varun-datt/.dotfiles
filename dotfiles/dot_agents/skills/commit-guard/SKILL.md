@@ -15,7 +15,7 @@ outside every repository, so the check itself can be public.
   repositories.
 - **Organisation URLs:** each remote's host and organisation (`dev.azure.com/<org>`,
   `github.com/<org>`, `<org>.visualstudio.com`), from https and ssh remotes alike.
-- **Secrets:** gitleaks on the staged changes. Without gitleaks the commit is refused.
+- **Secrets:** gitleaks on the staged changes, or on each file given to `--files`. Without gitleaks the commit or the check is refused.
 
 Findings name the file, the line and the list, never the matched text, so an agent's transcript does
 not repeat what was blocked. File names are checked as well as lines.
@@ -42,4 +42,4 @@ update its path here.
 
 ## Test it
 
-`python3 -B scripts/test_guard.py`: invented names in a temporary repository; gitleaks is off there.
+`python3 -B scripts/test_guard.py`: invented names in a temporary repository; gitleaks is off there, or stubbed where a test checks what it is asked to scan.

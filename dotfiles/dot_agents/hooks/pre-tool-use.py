@@ -19,8 +19,19 @@ def load(name):
     return module
 
 
+def load_all(names):
+    modules = []
+    for name in names:
+        try:
+            modules.append(load(name))
+        except Exception as error:  # noqa: BLE001 - recorded, then the other checks still run
+            check_runs.record(name, "error", error=str(error)[:200])
+            modules.append(None)
+    return modules
+
+
 NAMES = ("plain-questions", "question-rules", "gated-steps", "npx-no-install", "knowledge-home", "skip-checks")
-CHECKS = [load(name) for name in NAMES]
+CHECKS = load_all(NAMES)
 QUESTION_CHECKS = ("plain-questions", "question-rules")
 
 
@@ -32,8 +43,10 @@ def tool(event):
 def decide(event):
     rewrite = {}
     name, shape = tool(event)
-    asks = CHECKS[1].is_question(event)
+    asks = CHECKS[1] is not None and CHECKS[1].is_question(event)
     for check_name, check in zip(NAMES, CHECKS):
+        if check is None:
+            continue
         try:
             out = check.decide(event)
         except Exception as error:  # noqa: BLE001 - recorded, then the call goes on to the other checks
