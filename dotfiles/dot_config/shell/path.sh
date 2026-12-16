@@ -1,10 +1,14 @@
 # Shared PATH for all shells (sourced from zshenv, profile, bashrc).
 
 _path_prepend() {
-  case ":${PATH}:" in
-    *":$1:"*) ;;
-    *) PATH="$1${PATH:+:$PATH}" ;;
-  esac
+  _p=":${PATH}:"
+  while case "$_p" in *":$1:"*) true ;; *) false ;; esac; do
+    _p="${_p%%:"$1":*}:${_p#*:"$1":}"
+  done
+  _p="${_p#:}"
+  _p="${_p%:}"
+  PATH="$1${_p:+:$_p}"
+  unset _p
 }
 
 for _b in /usr/local/sbin /usr/local/bin /opt/homebrew/sbin /opt/homebrew/bin; do
