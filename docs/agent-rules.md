@@ -39,6 +39,23 @@ Read before handing work to a subagent.
 
 The rest of the instructions' "Deciding whether to ask" and "Asking me to decide". The question and reply hooks (`~/.agents/hooks/question-rules.py`, `reply-rules.py`) enforce the route, the kind's opening line and test, the table, the batch label, the recommended mark, and refuse asks in the reply's text and yes/no confirmations.
 
+### The three routes
+
+- Each choice's kind is judged on its own.
+- Ask now only when no record or research settles it and the plausible answers lead to different actions, and a wrong guess costs more than the interruption (the file's `ask_test`). It covers, among the kinds in `attention-rules.json`: a fact or intent only I know, a one-way door nothing settles, a blocker, a change to my process, a whole experience (one approval of its behaviours).
+- Review later: decide it from research, standards, established patterns, well-known libraries, a skill's default and the system's own patterns; build it; list it in the final report as `not approved` only when I could still change it cheaply, naming one of its kind's review reasons in the file's words. One line each, saying what it changes, its source and that reason, grouped by feature so I review whole changes, most consequential first. Check each against the recorded rulings first: one that goes against a ruling is a gap, reported as such with the item that closes it, never as a choice. A trust-boundary action stays on Allow all: do it and list it, with an undo where one exists.
+- Record only: every other choice, kept with its reason in the commit or item and not shown. Record assumptions, and list the ones that fill in what I did not say.
+- A refused question is decided and recorded or listed, never reworded to pass.
+
+### Asking me to decide
+
+- Number the options so I can answer with numbers. Leave out an option that would break a standing rule, or name the rule it would set aside.
+- Each ask carries enough context to answer without rereading the thread: what it is about, what each option changes for me in plain words, a small worked example of each when the choice is abstract, and links. For anything not trivial, put a table of what is being decided in the question's own message and in the reply.
+- When research spans several notes, finish them all and ask inside one whole picture.
+- When a reply holds more than one set of options, label them by question (1a, 1b, 2a) so an answer matches only one; a label is never reused within a session, and a recorded ruling quotes its question's words, not only its label.
+
+### Other asking rules
+
 - Attention is exception-based: an ask I would answer by reflex trains me to stop reading and buries the one that needs me. The rules file covers everything that reaches me (questions, choices for review, try-it requests, end-of-task notes, AMC's alerts). Everything shown to me for a choice or a look says why it is worth my attention: its kind, and the kind's test or review reason.
 - In a form, each field's description opens with "Ask now: <its kind>." and shows the kind's test for its field.
 - Review later: a choice I saw in a try that passed, or have used daily in the copy I run, is settled and leaves the list. Low confidence alone lists nothing: a cheap two-way door is recorded with its confidence.
