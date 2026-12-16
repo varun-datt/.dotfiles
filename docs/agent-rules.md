@@ -15,6 +15,8 @@ The rest of the instructions' rule on labelling product changes.
 
 Read before launching a command that may run over a minute, before waiting on one, and before writing zsh.
 
+- The rtk Copilot hook that rewrites plain `git`, `grep`, `ls`, `cat` and `wc` into filtered output is `rtk hook copilot`.
+- The pre-tool-use check `export-detach` (`~/.agents/hooks/export-detach.py`) refuses `export NAME` at a command position and a detach (`nohup`, `disown`, a background `&`) in any terminal command; the bullets below on a terminal that outlives the command and on detaching say why.
 - In VS Code, a terminal notification re-injects the whole visible BUFFER, not the command's output — and twice, once at "may be waiting for input" and again at "completed". When a command might block anyway, prefix `clear;`.
 - In zsh a variable holding several words is ONE argument: use an array or `${=VAR}`. `"$var:x…"` applies a zsh modifier when `x` is one (`"$v:help"` is `$v:h` + `elp`, `"$v:src"` fails): write `${var}:x`. Never assign `path`, `fpath`, `cdpath`, `manpath`, `argv`, `UID`, `EUID` or `GID` as plain variables: zsh gives them special meanings.
 - When output overflows the scrollback, the lost head may hold the answer: send it to a file and read that before concluding anything is absent.

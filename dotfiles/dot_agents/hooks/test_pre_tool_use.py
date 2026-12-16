@@ -82,6 +82,10 @@ class PreToolUseTest(unittest.TestCase):
         self.assertEqual(out.get("permissionDecision"), "deny")
         self.assertIn("Skipping checks", out["permissionDecisionReason"])
 
+    def test_refuses_export_and_detaching(self):
+        self.assertIn("Exporting", terminal("export A=1 && make")["permissionDecisionReason"])
+        self.assertIn("Detaching", terminal("nohup make > log 2>&1 &")["permissionDecisionReason"])
+
     def test_rewrites_npx_so_it_cannot_install(self):
         out = terminal("npx tsc --noEmit")
         self.assertEqual(out["hookSpecificOutput"]["updatedInput"]["command"], "env npm_config_yes=false npx tsc --noEmit")

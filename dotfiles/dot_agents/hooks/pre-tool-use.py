@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# preToolUse hook: runs the plain-questions, question-rules, gated-steps, npx-no-install, knowledge-home and skip-checks checks
-# in one process,
+# preToolUse hook: runs the plain-questions, question-rules, gated-steps, npx-no-install, knowledge-home, skip-checks
+# and export-detach checks in one process,
 # recording each question check's run (check_runs.py) so a check that stops running is noticed.
 import importlib.util
 import json
@@ -30,7 +30,8 @@ def load_all(names):
     return modules
 
 
-NAMES = ("plain-questions", "question-rules", "gated-steps", "npx-no-install", "knowledge-home", "skip-checks")
+NAMES = ("plain-questions", "question-rules", "gated-steps", "npx-no-install", "knowledge-home", "skip-checks",
+         "export-detach")
 CHECKS = load_all(NAMES)
 QUESTION_CHECKS = ("plain-questions", "question-rules")
 
