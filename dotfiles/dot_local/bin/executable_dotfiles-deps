@@ -3,7 +3,7 @@
 # dotfiles-deps — update every dependency the dotfiles installed, on demand.
 #
 # Covers system packages (brew/pamac), mise tools, fish (fisher) and tmux (tpm)
-# plugins, the bat theme, yazi packages, and Agent Skills (treated as plugins
+# plugins, yazi packages, and Agent Skills (treated as plugins
 # for the AI agents). Pulls latest for everything already installed.
 #
 # Installing NEW deps from the manifests happens on `chezmoi apply` (edit the
@@ -65,19 +65,6 @@ fi
 if _have ya; then
   _step "yazi: upgrade packages"
   ya pkg upgrade || _warn "ya pkg upgrade failed"
-fi
-
-# bat Catppuccin Mocha theme (refetch latest).
-if _have bat; then
-  _step "bat: refresh Catppuccin Mocha theme"
-  _bat_themes_dir="$(bat --config-dir)/themes"
-  mkdir -p "$_bat_themes_dir"
-  if curl -fsSL -o "$_bat_themes_dir/Catppuccin Mocha.tmTheme" \
-    "https://github.com/catppuccin/bat/raw/main/themes/Catppuccin%20Mocha.tmTheme"; then
-    bat cache --build || true
-  else
-    _warn "bat theme download failed"
-  fi
 fi
 
 # Agent Skills.

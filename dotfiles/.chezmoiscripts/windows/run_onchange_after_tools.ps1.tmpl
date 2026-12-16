@@ -1,7 +1,7 @@
 {{ if eq .chezmoi.os "windows" -}}
 #!/usr/bin/env pwsh
 
-# hash: {{ printf "mise=%s;bat=Catppuccin Mocha;ssh=ed25519" (includeTemplate "dot_config/mise/config.toml.tmpl" . | sha256sum) | sha256sum }}
+# hash: {{ printf "mise=%s;ssh=ed25519" (includeTemplate "dot_config/mise/config.toml.tmpl" . | sha256sum) | sha256sum }}
 
 $ErrorActionPreference = 'Stop'
 
@@ -28,21 +28,6 @@ if (Get-Command mise -ErrorAction SilentlyContinue) {
   }
 }
 
-# bat Catppuccin Mocha theme
-if (Get-Command bat -ErrorAction SilentlyContinue) {
-  Invoke-Step 'bat theme' {
-    $batThemesDir = Join-Path (bat --config-dir) 'themes'
-    $batTheme = Join-Path $batThemesDir 'Catppuccin Mocha.tmTheme'
-    if (-not (Test-Path $batTheme)) {
-      New-Item -ItemType Directory -Force -Path $batThemesDir | Out-Null
-      Invoke-WebRequest -UseBasicParsing `
-        -Uri 'https://github.com/catppuccin/bat/raw/main/themes/Catppuccin%20Mocha.tmTheme' `
-        -OutFile $batTheme
-      bat cache --build
-    }
-  }
-}
-
 # SSH
 function New-SshKey {
   param(
@@ -52,7 +37,7 @@ function New-SshKey {
   if (-not (Test-Path $KeyPath)) {
     $keyDir = Split-Path -Parent $KeyPath
     New-Item -ItemType Directory -Force -Path $keyDir | Out-Null
-    ssh-keygen -t ed25519 -C $Comment -f $KeyPath -N '""'
+    ssh-keygen -t ed25519 -C $Comment -f $KeyPath
     Write-Host "SSH public key ($Comment - add to your Git host):"
     Get-Content "$KeyPath.pub"
   }

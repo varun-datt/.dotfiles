@@ -44,20 +44,6 @@ if command -v mise >/dev/null 2>&1; then
   _step "mise tools (mise install)" mise install -y
 fi
 
-# bat Catppuccin Mocha theme
-_install_bat_theme() {
-  local _bat_themes_dir
-  _bat_themes_dir="$(bat --config-dir)/themes" || return
-  [ -f "$_bat_themes_dir/Catppuccin Mocha.tmTheme" ] && return
-  mkdir -p "$_bat_themes_dir" &&
-    curl -fsSL -o "$_bat_themes_dir/Catppuccin Mocha.tmTheme" \
-      "https://github.com/catppuccin/bat/raw/main/themes/Catppuccin%20Mocha.tmTheme" &&
-    bat cache --build
-}
-if command -v bat >/dev/null 2>&1; then
-  _step "bat theme" _install_bat_theme
-fi
-
 # yazi Catppuccin flavors
 if command -v ya >/dev/null 2>&1; then
   ya pkg add yazi-rs/flavors:catppuccin-mocha || true
@@ -68,8 +54,12 @@ _generate_ssh_key() {
   local _key="$1"
   local _comment="$2"
   if [ ! -f "$_key" ]; then
+    if [ ! -t 0 ]; then
+      echo "No terminal to type an SSH key passphrase; $_key not created." >&2
+      return 1
+    fi
     mkdir -p "$HOME/.ssh" &&
-      ssh-keygen -t ed25519 -C "$_comment" -f "$_key" -N "" &&
+      ssh-keygen -t ed25519 -C "$_comment" -f "$_key" &&
       echo "SSH public key ($_comment — add to your Git host):" &&
       cat "${_key}.pub"
   fi
