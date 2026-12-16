@@ -2,6 +2,15 @@
 
 The personal instructions (`dotfiles/dot_agents/AGENTS.md`) load in every session, so rules that only some sessions need live here, each linked from the trigger that needs it. "I" and "me" are the owner, as in the instructions.
 
+## Labels
+
+The rest of the instructions' rule on labelling product changes.
+
+- The state a check shows is the stable tag or installed copy, main, a branch, a scratch folder, or only a backlog or plan file. The labels let me tell what I can use from what is only written down.
+- **In main, nothing to install** means changing nothing in the copy I run. After a merge AMC ran, the line quotes AMC's merge outcome as written, so the chat and AMC's pages use the same words.
+- **Scratch only** means in a temporary folder outside any repository.
+- Research: `~/sandbox/wiki/10-projects/amc-v1/research/2026-11-17-built-versus-recorded-labels.md`.
+
 ## Long commands
 
 Read before launching a command that may run over a minute, before waiting on one, and before writing zsh.
