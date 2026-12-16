@@ -6,7 +6,7 @@ set -e
 
 # Arch / Manjaro / pamac
 if [[ $(command -v pamac) != "" ]]; then
-  pamac upgrade
+  pamac upgrade --no-confirm
 
   # Install packages
   _install_arch_packages=""
@@ -38,8 +38,8 @@ if [[ $(command -v pamac) != "" ]]; then
 fi
 
 # Gnome settings
-if [[ $(command -v gsettings) != "" && $XDG_CURRENT_DESKTOP == "gnome" ]]; then
-  gsettings set org.gnome.shell favorite-apps "['org.gnome.Nautilus.desktop', 'librewolf.desktop', 'Alacritty.desktop', 'bitwarden.desktop', 'obsidian.desktop', 'Mailspring.desktop', 'notion.desktop', 'code.desktop']"
+if [[ $(command -v gsettings) != "" && ${XDG_CURRENT_DESKTOP,,} == *gnome* ]]; then
+  gsettings set org.gnome.shell favorite-apps "['org.gnome.Nautilus.desktop', 'librewolf.desktop', 'com.mitchellh.ghostty.desktop', 'bitwarden.desktop', 'obsidian.desktop', 'Mailspring.desktop', 'notion.desktop', 'code.desktop']"
 
   gsettings set org.gnome.nautilus.preferences show-hidden-files true
   gsettings set org.gnome.desktop.interface clock-show-weekday true

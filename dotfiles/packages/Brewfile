@@ -1,6 +1,5 @@
 tap "dynatrace-oss/tap", trusted: true
 tap "hashicorp/tap", trusted: true
-tap "microsoft/git", trusted: true
 tap "microsoft/mssql-release", "https://github.com/Microsoft/homebrew-mssql-release", trusted: true
 tap "morantron/tmux-fingers", trusted: true
 tap "stablyai/orca", trusted: true
@@ -75,7 +74,7 @@ cask "openshot-video-editor"
 cask "stablyai/orca/orca"
 cask "rectangle"
 cask "thaw"
-cask "cursor"
+cask "grok-build-app"
 cask "visual-studio-code"
 vscode "angular.ng-template"
 vscode "catppuccin.catppuccin-vsc"

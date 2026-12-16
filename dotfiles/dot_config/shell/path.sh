@@ -34,3 +34,7 @@ unset -f _path_prepend
 if [ "$(uname -s 2>/dev/null)" = "Darwin" ]; then
   export NODE_USE_SYSTEM_CA=1
 fi
+
+export VISUAL=nvim
+export EDITOR="$VISUAL"
+export NODE_OPTIONS="--max_old_space_size=6144"

@@ -20,7 +20,7 @@ Documents
 .agents/skills/kb/scripts/eval.py
 .agents/skills/kb/scripts/test_kb.py
 
-# rtk reads its config only from the macOS path, which links to ~/.config/rtk.
+# rtk and k9s read their config only from the macOS path, which links to ~/.config.
 {{ if ne .chezmoi.os "darwin" }}
 Library
 {{ end }}

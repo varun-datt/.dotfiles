@@ -17,13 +17,13 @@ if test (uname -s) = Darwin
 end
 
 # Fish variables
-set -U __done_exclude '^(man|v|cat|g (?!push|pull|fetch))'
+set -g __done_exclude '^(man|v|cat|g (?!push|pull|fetch))'
 
 if status is-interactive
   # Commands to run in interactive sessions can go here
   fish_config theme choose catppuccin-mocha
 
-  if command -v mise &> /dev/null
+  if command -v mise &> /dev/null; and not functions -q __mise_env_eval
     mise activate fish | source
   end
   if command -v zoxide &> /dev/null
@@ -32,13 +32,17 @@ if status is-interactive
   if command -v starship &> /dev/null
     starship init fish | source
   end
+{{- if ne .chezmoi.os "darwin" }}
   if command -v kubectl &> /dev/null
     kubectl completion fish | source
   end
+{{- end }}
   if command -v carapace &> /dev/null
     carapace _carapace | source
   end
+{{- if ne .chezmoi.os "darwin" }}
   if command -v chezmoi &> /dev/null
     chezmoi completion fish | source
   end
+{{- end }}
 end

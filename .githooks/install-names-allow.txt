@@ -1,0 +1,3 @@
+# Source paths chezmoi deliberately installs under another name or as a link.
+dotfiles/private_Library/private_Application Support/private_k9s/symlink_config.yaml.tmpl
+dotfiles/private_Library/private_Application Support/private_k9s/symlink_skins.tmpl

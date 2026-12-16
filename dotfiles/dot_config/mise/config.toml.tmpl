@@ -4,9 +4,11 @@
 # (chezmoi manages this file and would revert manual writes on the next apply).
 [tools]
 node = "lts"
-python = "latest"
+python = "3.14"
 rust = "latest"
 uv = "latest"
+gitleaks = "latest"
+actionlint = "latest"
 {{ if and (index . "workEnabled" | default false) (eq .chezmoi.os "darwin") -}}
 java = "temurin-17"
 maven = "3"
