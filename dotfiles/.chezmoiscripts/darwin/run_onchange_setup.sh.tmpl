@@ -1,4 +1,5 @@
 {{ if eq .chezmoi.os "darwin" -}}
+{{- $workEnabled := index . "workEnabled" | default false -}}
 #!/bin/bash
 
 set -e
@@ -12,6 +13,10 @@ fi
 {{ $brewfilePath := "packages/Brewfile" }}
 echo "hash: {{ include $brewfilePath | sha256sum }}"
 HOMEBREW_ACCEPT_EULA=Y brew bundle --file "$CHEZMOI_SOURCE_DIR/packages/Brewfile"
+{{ if $workEnabled -}}
+echo "hash: {{ include "packages/Brewfile.work" | sha256sum }}"
+brew bundle --file "$CHEZMOI_SOURCE_DIR/packages/Brewfile.work"
+{{ end -}}
 
 # Finder
 defaults write com.apple.finder "AppleShowAllFiles" -bool "true"

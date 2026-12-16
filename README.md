@@ -35,10 +35,11 @@ A failed setup step, such as a download on a flaky network or VPN, does not stop
 
 ## Packages
 
-Manifests in `dotfiles/packages/` (`Brewfile`, `Archfile`, `ChocoPackages.config`, `WingetPackages.json`).
+Manifests in `dotfiles/packages/` (`Brewfile`, `Brewfile.work`, `Archfile`, `ChocoPackages.config`, `WingetPackages.json`).
 The core CLI set is kept in sync across all three on a best-effort basis.
 
 - The Arch box omits kubernetes/cloud CLIs; those are macOS/work only.
+- `Brewfile.work` holds the work-only Mac tools and apps; the macOS setup script installs it only when `workEnabled` is on.
 - macOS carries redundant tooling to consolidate when convenient: dbeaver-community vs harlequin.
 - winget carries the Windows apps Chocolatey lacks, today Orca and the GitHub Copilot app. The Windows setup script imports `WingetPackages.json` and re-runs when it changes.
 - The Windows setup script ([`run_onchange_setup.ps1.tmpl`](dotfiles/.chezmoiscripts/windows/run_onchange_setup.ps1.tmpl)) feeds `ChocoPackages.config` to `choco install`, not `choco upgrade`, and `dotfiles-deps` does not cover Chocolatey.

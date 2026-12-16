@@ -1,0 +1,8 @@
+tap "chainguard-dev/tap", trusted: true
+tap "gleanwork/tap", trusted: true
+brew "chainguard-dev/tap/chainctl"
+brew "gleanwork/tap/glean-cli"
+brew "jfrog-cli"
+cask "chainguard-dev/tap/chainctl"
+cask "glean"
+cask "microsoft-remote-desktop"
