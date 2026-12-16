@@ -20,7 +20,7 @@ A failed setup step, such as a download on a flaky network or VPN, does not stop
 - **Platforms:** macOS (Homebrew), Arch/Manjaro (pamac), Windows (Chocolatey and winget + PowerShell).
 - **Shell:** fish on macOS/Linux, PowerShell on Windows. Prompt is [starship](https://starship.rs/); terminal is [Ghostty](https://ghostty.org/); tmux for multiplexing; nvim (AstroNvim) as editor.
 - **Theme:** Catppuccin **Mocha** everywhere. The palette in `dotfiles/.chezmoidata/catppuccin.yaml` is the single source of truth and is templated into tools if built-in theme is not available.
-- **Agent workbench:** [Orca](https://github.com/stablyai/orca) runs many Copilot CLI sessions side by side, shows which one is waiting on you, and kept a waiting request from running when it quit; the GitHub Copilot app runs coordinated multi-agent work. Why, setup and usage: [docs/agent-workbench.md](docs/agent-workbench.md).
+- **Agent workbench:** the GitHub Copilot app runs coordinated multi-agent work. Orca was dropped on 2026-12-16; the earlier choice and setup: [docs/agent-workbench.md](docs/agent-workbench.md).
 - **Agent knowledge:** which folder each kind of knowledge goes in, for knowledge repositories (PARA) and standalone ones, and what the dotfiles own versus the wiki: [docs/knowledge-layout.md](docs/knowledge-layout.md). How a session's learnings are kept: [docs/distillation.md](docs/distillation.md) and the `distill` skill.
 
 ## Layout
@@ -41,9 +41,8 @@ The core CLI set is kept in sync across all three on a best-effort basis.
 - The Arch box omits kubernetes/cloud CLIs; those are macOS/work only.
 - `Brewfile.work` holds the work-only Mac tools and apps; the macOS setup script installs it only when `workEnabled` is on.
 - macOS carries redundant tooling to consolidate when convenient: dbeaver-community vs harlequin.
-- winget carries the Windows apps Chocolatey lacks, today Orca and the GitHub Copilot app. The Windows setup script imports `WingetPackages.json` and re-runs when it changes.
+- winget carries the Windows apps Chocolatey lacks, today the GitHub Copilot app. The Windows setup script imports `WingetPackages.json` and re-runs when it changes.
 - The Windows setup script ([`run_onchange_setup.ps1.tmpl`](dotfiles/.chezmoiscripts/windows/run_onchange_setup.ps1.tmpl)) feeds `ChocoPackages.config` to `choco install`, not `choco upgrade`, and `dotfiles-deps` does not cover Chocolatey.
-- Package names collide. Homebrew's `orca` cask is plotly's chart tool, Arch's `orca` is the GNOME screen reader, and Chocolatey's `orca` is Microsoft's MSI editor. Stably's Orca is `stablyai/orca/orca` (Homebrew), `onorca-bin` (AUR) and `StablyAI.Orca` (winget).
 
 ## Work profile
 

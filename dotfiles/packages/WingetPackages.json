@@ -9,8 +9,7 @@
         "Type": "Microsoft.PreIndexed.Package"
       },
       "Packages": [
-        { "PackageIdentifier": "GitHub.CopilotApp" },
-        { "PackageIdentifier": "StablyAI.Orca" }
+        { "PackageIdentifier": "GitHub.CopilotApp" }
       ]
     }
   ]

@@ -1,5 +1,7 @@
 # Agent workbench: Orca and the GitHub Copilot app
 
+**Retired 2026-12-16:** Orca is removed from every platform's package list; the rest of this page is the earlier record.
+
 Where I run and watch many coding-agent sessions, why these two tools, how to set them up and use them, and how to redo the choice. Checked on 2026-10-18 with Orca 1.4.229, GitHub Copilot app 1.1.30 and Copilot CLI 1.0.99.
 
 How each statement is known: no mark means I ran it on 2026-10-18, once unless a count is given; **(read)** means from the tool's docs or source; **(inferred)** means reasoned, not observed; **OPEN** means not known.
