@@ -2,7 +2,6 @@ tap "dynatrace-oss/tap", trusted: true
 tap "hashicorp/tap", trusted: true
 tap "microsoft/mssql-release", "https://github.com/Microsoft/homebrew-mssql-release", trusted: true
 tap "morantron/tmux-fingers", trusted: true
-tap "stablyai/orca", trusted: true
 brew "agent-browser"
 brew "ast-grep"
 brew "awscli"
@@ -80,7 +79,6 @@ cask "notion"
 cask "obsidian"
 cask "freelens"
 cask "openshot-video-editor"
-cask "stablyai/orca/orca"
 cask "rectangle"
 cask "shotcut"
 cask "thaw"
@@ -101,5 +99,4 @@ vscode "ms-dotnettools.csharp"
 vscode "ms-mssql.mssql"
 vscode "ms-python.python"
 vscode "ms-vscode-remote.remote-containers"
-vscode "sonarsource.sonarlint-vscode"
 vscode "streetsidesoftware.code-spell-checker"
