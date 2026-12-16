@@ -21,6 +21,19 @@ note `00-inbox/research-agent-work-planning/findings-estimation.md`.
 
 `scripts/estimates.py` keeps the history in `~/.agents/state/estimates.jsonl` (or `$ESTIMATES_LOG`).
 
+## Implementing
+
+The personal instructions' "Implementing" rule keeps its core always loaded; the rest is here and holds for all implementing, attended or not.
+
+- Iterate fast: stop for a question or a ruling, never only to show a change, and don't deliberate at length first. Deep work (research, analysis, design) is the exception: once its scope is confirmed, it runs and reasons as long as it needs.
+- Plan each piece of work small enough that the model works on one thing, with its risks, edge cases and tests listed and a validation step at its end, so no major issue gets through.
+- Record each issue found where it belongs: a major one gets an analysis of its kind of issue (what let it through, what stops it) as well as a fix; a minor one goes to the tech-debt list only when it is worth fixing later (the personal instructions' follow-up rule).
+- No review per piece; at the end of large feature work, ask the owner whether to run a dedicated review session now or defer it.
+- When the owner leaves the chat to work alone, or approves a list of items, this skill's run guard keeps the turn going until every item is done or one blocker stops them all.
+- A chat is always working, asking (through the question tool), or waiting in-turn on a command or worker it started, never on a pipeline, build or someone's review: that step is recorded as waiting on it, the next item starts, and a quick poll between calls or at the start of a turn picks it up when it finishes. It ends a turn only when the work is done (closed as the personal instructions' task-done rule says) or one blocker stops every remaining item.
+- A turn that starts without the plan in view, after a compaction or a terminal notification, reads its topic in the state file before acting.
+- A compaction summary's claims are hearsay: check each against the log or the files before acting on it or reporting it.
+
 ## Backlog
 
 Work to do has one home per repository, holds only items worth the time and credits, and is
