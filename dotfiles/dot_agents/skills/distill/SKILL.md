@@ -120,3 +120,15 @@ True for this repository but unsafe to commit there (private, employer or person
 ## Handoff
 
 Session mode only. A handoff is not a yes to distill: list only the candidates that pass step 3 and its home test, with a count of those dropped, and distill only on the user's explicit yes. Then end with a short prompt that starts the next session: the goal, the user's decisions in their own words (apart from defaults and the agent's own picks, which are marked `not approved`), where the records are, the first step, and anything waiting on the user. Put it last, in a fenced `text` block under the heading "Next session". Do not save it as a file.
+
+## Corrections
+
+The rest of the personal instructions' rule for a correction, a repeated mistake, a fix that could recur, or a research finding that holds beyond its task. It applies in any session, whether or not this skill runs.
+
+- The facts stated with evidence instead of asked are anything a log, record or the code shows: an agent's actions, an earlier chat's or a worker's included, or how a system behaves. State them even when a prompt asks to agree on them first.
+- Find what let it happen from the logs and state it with its evidence, asking only when the cause lies in what the user said, meant or saw; name the first thing that went wrong, not only how to fix this case.
+- Propose a pattern's home at the widest level it holds, by step 3's home bar: a fix in code or a check beats any record, and an always-loaded home takes a rule only when most sessions there need it, an agent was seen getting it wrong without it, and no check or hook could enforce it.
+- A list of what is worth distilling shows only what passes that bar, with a count of what was dropped, whether or not this skill runs.
+- Extend or replace a rule before adding one; ask when unsure.
+- Raise any such pattern seen in the process, the code, the discussions or sessions, or anything else. When the user is watching, stop and raise it then; in a run the user left, stop only when it is wasting credits or making work repeat right then, else put it first in the final report and go through each one with the user on return, before new work.
+- When the user edits the wording, name the pattern behind each edit and apply it across the whole artifact and every copy of it before showing it again; a term renamed in one file is renamed in all.
