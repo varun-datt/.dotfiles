@@ -12,10 +12,12 @@ fi
 # Install packages
 {{ $brewfilePath := "packages/Brewfile" }}
 echo "hash: {{ include $brewfilePath | sha256sum }}"
-HOMEBREW_ACCEPT_EULA=Y brew bundle --file "$CHEZMOI_SOURCE_DIR/packages/Brewfile"
+HOMEBREW_ACCEPT_EULA=Y brew bundle --file "$CHEZMOI_SOURCE_DIR/packages/Brewfile" ||
+  echo "warning: brew bundle failed; fix the cause, then rerun: brew bundle --file $CHEZMOI_SOURCE_DIR/packages/Brewfile" >&2
 {{ if $workEnabled -}}
 echo "hash: {{ include "packages/Brewfile.work" | sha256sum }}"
-brew bundle --file "$CHEZMOI_SOURCE_DIR/packages/Brewfile.work"
+brew bundle --file "$CHEZMOI_SOURCE_DIR/packages/Brewfile.work" ||
+  echo "warning: brew bundle failed; fix the cause, then rerun: brew bundle --file $CHEZMOI_SOURCE_DIR/packages/Brewfile.work" >&2
 {{ end -}}
 
 # Finder
